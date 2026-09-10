@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Görsel + Prompt → OpenAI</title>
+<title>Fiş Okuyucu</title>
 <style>
   :root {
     --zemin: #f6f7f9;
@@ -88,16 +88,12 @@
     font: inherit; resize: vertical;
   }
   textarea:focus, input[type=text]:focus { outline: 2px solid var(--vurgu); outline-offset: -1px; }
-  #prompt { min-height: 110px; }
-  #sistem { min-height: 56px; }
 
+  #sistem { min-height: 200px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
   .satir { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
   .satir > div { flex: 1 1 190px; }
   select { width: 100%; padding: 10px 12px; border: 1px solid var(--kenar); border-radius: 8px;
            background: var(--zemin); color: var(--metin); font: inherit; }
-
-  .onay { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--soluk); margin-top: 12px; }
-  .onay input { margin: 0; }
 
   .alt { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
   button.gonder {
@@ -143,37 +139,17 @@
 </head>
 <body>
 <div class="sarmal">
-  <h1>Görsel + Prompt → OpenAI</h1>
-  <div class="altbaslik">Görseli sürükleyip bırak veya <b>Ctrl+V</b> ile yapıştır, altına prompt'unu yaz.</div>
+  <h1>Fiş Okuyucu</h1>
+  <div class="altbaslik">Fotoğrafı sürükleyip bırak veya <b>Ctrl+V</b> ile yapıştır, <b>Gönder</b>'e bas
+    (Ctrl+Enter de olur). İçindeki bütün fişler okunup Excel'den masraf koduna bağlanır.</div>
 
   <div class="kart">
     <div id="birakma">
-      <strong>Görseli buraya sürükle</strong>
-      tıklayarak seç · Ctrl+V ile ekran görüntüsü yapıştır · birden fazla olabilir
+      <strong>Fotoğrafı buraya sürükle</strong>
+      tıklayarak seç · Ctrl+V ile ekran görüntüsü yapıştır
     </div>
-    <input type="file" id="dosya" accept="image/*" multiple hidden>
+    <input type="file" id="dosya" accept="image/*" hidden>
     <div id="onizleme"></div>
-  </div>
-
-  <div class="kart">
-    <label for="prompt">Prompt <span class="ipucu">— modele ne sormak istiyorsan (Ctrl+Enter ile gönder)</span></label>
-    <textarea id="prompt" placeholder="Örn: Bu fişteki firma adı, tarih, KDV ve toplam tutarı JSON olarak ver."></textarea>
-
-    <div class="onay">
-      <input type="checkbox" id="kucult" checked>
-      <label for="kucult" style="margin:0; font-weight:400;">Görseli 2048px'e küçült (daha az token, daha hızlı)</label>
-    </div>
-    <div class="onay">
-      <input type="checkbox" id="jsonModu">
-      <label for="jsonModu" style="margin:0; font-weight:400;">Cevabı JSON olarak zorla</label>
-    </div>
-    <div class="onay">
-      <input type="checkbox" id="fisModu">
-      <label for="fisModu" style="margin:0; font-weight:400;">
-        <b>Fiş modu</b> — fotoğraftaki tüm fişleri oku ve Excel'den masraf kodu ata
-        <span class="ipucu">(prompt'a gerek yok)</span>
-      </label>
-    </div>
   </div>
 
   <div class="kart">
@@ -194,7 +170,7 @@
           </select>
         </div>
         <div>
-          <label for="tip">Masraf tipi <span class="ipucu">(fiş modu)</span></label>
+          <label for="tip">Masraf tipi</label>
           <select id="tip">
             <option value="P">P — personel</option>
             <option value="Y">Y — yönetici</option>
@@ -202,8 +178,12 @@
         </div>
       </div>
       <div style="margin-top:12px">
-        <label for="sistem">Sistem mesajı <span class="ipucu">— modelin rolü (opsiyonel)</span></label>
-        <textarea id="sistem" placeholder="Örn: Sen bir fiş okuma asistanısın. Sadece geçerli JSON döndür."></textarea>
+        <label for="sistem">Sistem istemi
+          <span class="ipucu">— fis_sistem_istemi.txt'ten geldi; burada değiştirirsen
+          yalnızca bu istek için geçerli olur, kalıcı değişikliği dosyada yap</span>
+        </label>
+        <textarea id="sistem" spellcheck="false"></textarea>
+        <button class="kopyala" id="istemSifirla" style="margin-top:6px">Dosyadaki hâline döndür</button>
       </div>
     </details>
   </div>
@@ -238,35 +218,22 @@ let gorseller = [];   // {ad, dataUri}
 
 /* ---------- Görsel ekleme ---------- */
 
+/* Fotoğraf küçültülmüyor. Ölçüldü: 4032x3024 ile 2048x1536 aynı görsel için
+   ikisi de 784 token — OpenAI görseli zaten kendi tarafında 2048'e indiriyor.
+   Küçültmek token kazandırmadığı gibi metni bozma riski taşıyor, o yüzden
+   fotoğraf tam çözünürlükte gidiyor. EXIF dönüşünü sunucu düzeltiyor. */
 function dosyaEkle(dosyalar) {
   for (const d of dosyalar) {
     if (!d.type.startsWith("image/")) continue;
     const okuyucu = new FileReader();
-    okuyucu.onload = async (e) => {
-      const kaynak = e.target.result;
-      const uri = $("kucult").checked ? await kucult(kaynak) : kaynak;
-      gorseller.push({ ad: d.name || "yapistirilan.png", dataUri: uri });
+    okuyucu.onload = (e) => {
+      // Tek fotoğrafla çalışıyoruz: yenisi eskisinin yerine geçer.
+      gorseller = [{ ad: d.name || "yapistirilan.png", dataUri: e.target.result }];
       ciz();
     };
     okuyucu.readAsDataURL(d);
+    break;                       // birden fazla bırakılsa da ilkini alıyoruz
   }
-}
-
-function kucult(dataUri, enUzunKenar = 2048) {
-  return new Promise((coz) => {
-    const img = new Image();
-    img.onload = () => {
-      const oran = Math.min(1, enUzunKenar / Math.max(img.width, img.height));
-      if (oran === 1) return coz(dataUri);            // zaten küçük
-      const tuval = document.createElement("canvas");
-      tuval.width = Math.round(img.width * oran);
-      tuval.height = Math.round(img.height * oran);
-      tuval.getContext("2d").drawImage(img, 0, 0, tuval.width, tuval.height);
-      coz(tuval.toDataURL("image/jpeg", 0.85));
-    };
-    img.onerror = () => coz(dataUri);
-    img.src = dataUri;
-  });
 }
 
 function ciz() {
@@ -311,36 +278,32 @@ window.addEventListener("paste", (e) => {
 /* ---------- Gönderme ---------- */
 
 async function gonder() {
-  const fisModu = $("fisModu").checked;
-  const prompt = $("prompt").value.trim();
-
-  // Fiş modunda istem dosyaları sunucuda hazır; kullanıcıdan prompt istemiyoruz.
-  if (!fisModu && !prompt) { $("prompt").focus(); return; }
-  if (fisModu && !gorseller.length) { yaz("Fiş modu için bir fotoğraf ekleyin.", true); return; }
+  // İstem metinleri sunucudaki dosyalardan geliyor, cevap her zaman JSON:
+  // kullanıcıdan yalnızca fotoğraf isteniyor.
+  if (!gorseller.length) { yaz("Önce bir fotoğraf ekleyin.", true); return; }
 
   $("gonder").disabled = true;
-  $("durum").textContent = fisModu ? "Fişler okunuyor…" : "Gönderiliyor…";
+  $("durum").textContent = "Fişler okunuyor…";
   $("sonucKart").classList.remove("gorunur");
 
   const baslangic = Date.now();
   try {
-    const cevap = await fetch(fisModu ? "/api/fis" : "/api/sor", {
+    const cevap = await fetch("/api/fis", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        prompt,
         gorseller: gorseller.map(g => g.dataUri),
         model: $("model").value.trim(),
-        sistem: $("sistem").value.trim(),
         detay: $("detay").value,
-        json_modu: $("jsonModu").checked,
         tip: $("tip").value,
+        // Boş bırakılırsa sunucu dosyadakini kullanır.
+        sistem: $("sistem").value.trim(),
       }),
     });
     const veri = await cevap.json();
     if (veri.hata) yaz("HATA: " + veri.hata, true);
     else if (veri.fis) fisYaz(veri.fis, veri.gorunum, veri.ozet);
-    else yaz(veri.metin, false);
+    else yaz("Beklenmeyen cevap biçimi.", true);
 
     const sn = ((Date.now() - baslangic) / 1000).toFixed(1);
     $("token").textContent = veri.kullanim
@@ -468,16 +431,6 @@ function yaz(metin, hatali) {
   $("sonucKart").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function fisModuYansit() {
-  const acik = $("fisModu").checked;
-  $("prompt").disabled = acik;
-  $("prompt").placeholder = acik
-    ? "Fiş modunda hazır istem kullanılıyor, buraya yazmana gerek yok."
-    : "Örn: Bu fişteki firma adı, tarih, KDV ve toplam tutarı JSON olarak ver.";
-}
-$("fisModu").addEventListener("change", fisModuYansit);
-fisModuYansit();
-
 $("gonder").onclick = gonder;
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") gonder();
@@ -497,18 +450,23 @@ $("kopyala").onclick = async () => {
 
 /* ---------- Ayarları hatırla + model listesi ---------- */
 
-for (const alan of ["model", "sistem", "detay", "tip"]) {
+for (const alan of ["model", "detay", "tip"]) {
   const kayitli = localStorage.getItem("ayar_" + alan);
   if (kayitli) $(alan).value = kayitli;
   $(alan).addEventListener("change", () => localStorage.setItem("ayar_" + alan, $(alan).value));
 }
-{ // onay kutusu ayri: value degil checked saklanir
-  for (const kutu of ["jsonModu", "fisModu"]) {
-    const k = localStorage.getItem("ayar_" + kutu);
-    if (k !== null) $(kutu).checked = k === "true";
-    $(kutu).addEventListener("change", () => localStorage.setItem("ayar_" + kutu, $(kutu).checked));
-  }
+
+/* Sistem istemi dosyadan gelir; localStorage'a yazmıyoruz ki dosya tek kaynak
+   kalsın ve eski bir kopya sessizce üstüne binmesin. */
+let dosyadakiIstem = "";
+function istemiYukle() {
+  return fetch("/api/istem")
+    .then(c => c.json())
+    .then(v => { dosyadakiIstem = v.sistem || ""; $("sistem").value = dosyadakiIstem; })
+    .catch(() => { $("sistem").placeholder = "fis_sistem_istemi.txt okunamadı."; });
 }
+istemiYukle();
+$("istemSifirla").onclick = () => { $("sistem").value = dosyadakiIstem; };
 
 fetch("/api/modeller")
   .then(c => c.json())
@@ -520,7 +478,6 @@ fetch("/api/modeller")
   .catch(() => {});
 
 if (!$("model").value) $("model").placeholder = "gpt-4o";
-$("prompt").focus();
 </script>
 </body>
 </html>

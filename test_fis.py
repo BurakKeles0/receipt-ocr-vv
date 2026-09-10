@@ -88,7 +88,13 @@ def sahte_saglayici(hatalar=(), icerik=None):
     kalan = list(hatalar)
 
     def sahte(yol, key, govde=None, zaman_asimi=180):
-        cagrilar.append({k: v for k, v in (govde or {}).items() if k != "messages"})
+        kayit = {k: v for k, v in (govde or {}).items() if k != "messages"}
+        # Sistem mesajını ayrıca saklıyoruz: istem gerçekten modele gidiyor mu
+        # diye bakabilmek için (messages'ın tamamı çok büyük, base64 içeriyor).
+        for mesaj in (govde or {}).get("messages", []):
+            if mesaj.get("role") == "system":
+                kayit["_sistem"] = mesaj.get("content")
+        cagrilar.append(kayit)
         if kalan:
             kod, mesaj = kalan.pop(0)
             raise gpt_gorsel.ApiHatasi(kod, mesaj)
@@ -362,7 +368,15 @@ def test_arayuz():
 
         with urllib.request.urlopen(kok + "/", timeout=10) as c:
             sayfa = c.read()
-        kontrol("ana sayfa geldi", b'id="birakma"' in sayfa and b'id="prompt"' in sayfa)
+        kontrol("ana sayfa geldi", b'id="birakma"' in sayfa and b'id="gonder"' in sayfa)
+        # Arayüz sadeleşti: prompt, sistem mesajı, küçültme/JSON/fiş modu
+        # kutucukları kaldırıldı. Hepsi sabit olduğu için geri sızmamalılar.
+        for kalinti in (b'id="prompt"', b'id="kucult"',
+                        b'id="jsonModu"', b'id="fisModu"'):
+            kontrol(f"kaldırılan alan geri gelmemiş: {kalinti.decode()}",
+                    kalinti not in sayfa)
+        kontrol("sistem istemi kutusu sayfada", b'id="sistem"' in sayfa)
+
         kontrol("JSON görünümü düğmeleri sayfada",
                 b'id="gorunumJson"' in sayfa and b'id="gorunumListe"' in sayfa)
         kontrol("JSON indirme düğmesi sayfada", b'id="indir"' in sayfa)
@@ -388,7 +402,9 @@ def test_arayuz():
             kontrol("yerel dosya yolu reddedildi", h.code == 400, h.code)
 
         # --- fiş modu ucu ---
-        gpt_gorsel.istek_gonder, _ = sahte_saglayici(icerik=json.dumps(SAHTE_CEVAP))
+        # cagrilar'i da yeniliyoruz: eskisini tutarsak bu noktadan sonraki
+        # çağrılar hiç kaydedilmez ve testler eski kayda bakar.
+        gpt_gorsel.istek_gonder, cagrilar = sahte_saglayici(icerik=json.dumps(SAHTE_CEVAP))
         minik = ("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoL"
                  "DhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/wAARCAAB"
                  "AAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA"
@@ -414,6 +430,30 @@ def test_arayuz():
             kontrol("görünüm İngilizce sabit adlarla geliyor",
                     all(a in veri["gorunum"][0] for a in ("index", "supplier", "warnings")),
                     list(veri["gorunum"][0]))
+
+        # /api/istem dosyadaki metni veriyor mu?
+        with urllib.request.urlopen(kok + "/api/istem", timeout=10) as c:
+            istem = json.loads(c.read())
+        kontrol("/api/istem dosyadaki istemi döndürüyor",
+                "BELGELERİ AYIRMA" in istem.get("sistem", ""), list(istem))
+
+        def fis_iste(govde):
+            istek = urllib.request.Request(
+                kok + "/api/fis", data=json.dumps(govde).encode(),
+                headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(istek, timeout=20) as c:
+                c.read()
+            return cagrilar[-1].get("_sistem") or ""
+
+        # Kutuya yazılan istem gerçekten modele gidiyor mu?
+        kontrol("özel sistem istemi modele iletildi",
+                fis_iste({"gorseller": [minik], "sistem": "DENEME ISTEMI"}) == "DENEME ISTEMI")
+        # Boş bırakılırsa dosyadaki kullanılmalı
+        kontrol("boş bırakılınca dosyadaki istem kullanıldı",
+                "BELGELERİ AYIRMA" in fis_iste({"gorseller": [minik], "sistem": ""}))
+        # Hiç gönderilmezse (komut satırı gibi) yine dosyadaki
+        kontrol("sistem alanı hiç yoksa dosyadaki istem kullanıldı",
+                "BELGELERİ AYIRMA" in fis_iste({"gorseller": [minik]}))
 
         istek = urllib.request.Request(
             kok + "/api/fis", data=json.dumps({"gorseller": []}).encode(),

@@ -58,6 +58,16 @@ class Sunucu(BaseHTTPRequestHandler):
                 self._gonder(500, b"arayuz.html bulunamadi", "text/plain; charset=utf-8")
             return
 
+        if self.path == "/api/istem":
+            # Arayüzdeki kutuyu dosyadaki metinle dolduruyoruz ki kullanıcı
+            # neyin gönderildiğini görsün ve üstünde oynayabilsin.
+            try:
+                import fis_oku
+                self._json({"sistem": cekirdek._dosya_oku(fis_oku.SISTEM_ISTEMI)})
+            except SystemExit:
+                self._json({"sistem": "", "hata": "fis_sistem_istemi.txt okunamadı"})
+            return
+
         if self.path == "/api/modeller":
             try:
                 cevap = cekirdek.istek_gonder("/models", API_ANAHTARI, zaman_asimi=20)
@@ -143,6 +153,7 @@ class Sunucu(BaseHTTPRequestHandler):
             sonuc, ek = fis_oku.oku(
                 gorseller[0], api_anahtari=API_ANAHTARI, model=model,
                 tip=istek.get("tip"), detay=istek.get("detay") or "auto",
+                sistem=(istek.get("sistem") or "").strip() or None,
                 ayrinti=True)
         except cekirdek.ApiHatasi as hata:
             self._json({"hata": f"({hata.kod}) {hata.mesaj}"})

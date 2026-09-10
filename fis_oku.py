@@ -49,7 +49,7 @@ def _json_ayikla(ham):
 
 
 def oku(gorsel, api_anahtari=None, model=None, tip=None, detay="auto",
-        alanlar=None, ayrinti=False):
+        alanlar=None, ayrinti=False, sistem=None):
     """Bir görseldeki tüm fişleri okuyup masraf kayıtları döndürür.
 
     Dönen sözlükte SADECE fiş verisi vardır: fis_sayisi, kod_atanan, uyarilar,
@@ -58,6 +58,9 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None, detay="auto",
 
     gorsel: dosya yolu, http(s) linki ya da hazır data URI.
     alanlar: çıktı alanları; verilmezse ayarlar.MASRAF_CIKTI_ALANLARI.
+    sistem: sistem istemi; verilmezse fis_sistem_istemi.txt okunur.
+        Arayüzdeki kutu buradan geçiyor: dosyaya dokunmadan deneme yapmak
+        için. Kalıcı değişiklik dosyanın kendisinde yapılmalı.
     ayrinti: True ise (cikti, ek) döner. ek şunları taşır:
         gorunum  ekran çizimi için sabit adlı kayıtlar — kullanıcı çıktı
                  alanlarını değiştirdiğinde arayüz ve özet bozulmasın diye
@@ -76,7 +79,7 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None, detay="auto",
         prompt=gpt_gorsel._dosya_oku(KULLANICI_ISTEMI),
         gorseller=[gorsel],
         detay=detay,
-        sistem=gpt_gorsel._dosya_oku(SISTEM_ISTEMI),
+        sistem=sistem if sistem else gpt_gorsel._dosya_oku(SISTEM_ISTEMI),
         json_modu=True,
     )
     ham = (cevap.get("choices") or [{}])[0].get("message", {}).get("content") or ""

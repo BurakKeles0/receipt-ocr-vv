@@ -55,12 +55,17 @@ python arayuz.py
 `http://127.0.0.1:8765` açılır (port doluysa sonraki boş porta geçer). Kapatmak
 için terminalde Ctrl+C.
 
-- Görseli **sürükle-bırak**, tıklayarak seç ya da **Ctrl+V** ile yapıştır
-- **Fiş modu** kutucuğu işaretliyse prompt gerekmez: hazır istemlerle okur,
-  KDV'yi denetler, Excel'den kod atar
+- Fotoğrafı **sürükle-bırak**, tıklayarak seç ya da **Ctrl+V** ile yapıştır,
+  **Gönder**'e bas (Ctrl+Enter de olur)
+- Başka bir şey sorulmaz: istemler `fis_sistem_istemi.txt` ve
+  `fis_kullanici_istemi.txt` dosyalarından okunur, cevap her zaman JSON'dur
 - Sonuç **Liste** (kartlar) ya da **JSON** olarak görüntülenir; JSON indirilebilir
   ve kopyalanabilir
-- Fiş modu kapalıyken normal bir "görsel + prompt" aracıdır
+- Gelişmiş ayarlarda model, görsel detayı, masraf tipi ve **sistem istemi** var.
+  Sistem istemi kutusu `fis_sistem_istemi.txt` içeriğiyle dolu gelir; üstünde
+  oynarsan yalnızca o istek için geçerli olur (kalıcı değişikliği dosyada yap).
+  "Dosyadaki hâline döndür" düğmesi kutuyu geri alır. Tarayıcıda saklanmıyor:
+  dosya tek kaynak kalsın, eski bir kopya sessizce üstüne binmesin diye.
 
 Sunucu yalnızca `127.0.0.1`'e bağlanır. API anahtarı tarayıcıya hiç gitmez;
 isteği Python tarafı atar. Sunucu diskten dosya okumaz, sadece tarayıcının
@@ -301,11 +306,17 @@ ekleyebilirsiniz.
 
 ## Bilinen sınırlar / yapılmayanlar
 
-- **Küçültme yerine kırpma yapılmıyor.** Arayüz görseli 2048px'e küçültüyor.
-  OCR projesinde ölçülmüş bir bulgu var: küçültmek metni bozuyor (1400px'te
-  "TOPLAM" → "OPLA"), oysa fişin etrafındaki boş masayı kırpmak çözünürlüğü
-  koruyor. Kırpma OpenCV gerektirdiği için eklenmedi — aracın bağımlılıksız
-  olma özelliği giderdi. Çok fişli fotoğraflarda bu fark büyüyebilir.
+- **Görsel hiç küçültülmüyor**, ne komut satırında ne arayüzde. Fotoğraf tam
+  çözünürlükte gider, yalnızca EXIF dönüşü uygulanır. Ölçüldü: **token açısından
+  fark yok** — 4032×3024 ve 2048×1536 aynı görsel için ikisi de 784 token,
+  çünkü OpenAI görseli zaten kendi tarafında 2048'e indirip öyle işliyor.
+  Küçültmenin tek kazancı yükleme boyutuydu (gerçek telefon fotoğrafı 3-6 MB
+  olabiliyor); buna karşılık OCR projesinde ölçülmüş bir risk var: küçültmek
+  metni bozabiliyor (1400px'te "TOPLAM" → "OPLA"). Token kazandırmadığı için
+  risk almaya değmedi.
+- **Fişin etrafını kırpma yapılmıyor.** OCR projesinde boş masayı kırpmak
+  çözünürlüğü koruyarak piksel sayısını düşürüyordu; OpenCV gerektirdiği için
+  eklenmedi (aracın bağımlılıksız olma özelliği giderdi).
 - **Fiş modunda tek seferde bir fotoğraf** işlenir. Birden fazlasını tek isteğe
   koymak "hangi fiş hangi fotoğraftaydı" bilgisini kaybettirirdi.
 - **%18 KDV kod alamaz.** Türkiye %18'den %20'ye geçti, Excel'de %18 satırı yok;
