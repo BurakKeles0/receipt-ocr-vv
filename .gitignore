@@ -1,0 +1,17 @@
+# API anahtarı — asla depoya girmemeli
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+
+# Çıktılar
+*.b64.txt
+sonuc*.json
+fisler_*.json

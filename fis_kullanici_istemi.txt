@@ -1,0 +1,25 @@
+Bu görseldeki TÜM belgeleri oku ve her biri için alanları ayrı ayrı çıkar.
+
+Seçilebilecek kategoriler:
+- otopark: otopark, parkomat, ispark, otoparkçılık, oto park, park ücreti
+- yakit: akaryakıt, benzin, motorin, petrol ofisi, opet, shell
+- noter: noter, noterlik, noterliği, vekaletname, ihtarname, apostil
+- saglik: eczane, hastane, poliklinik, ecza, ilaç, tıp merkezi
+- kirtasiye: kırtasiye, fotokopi, matbaa, toner, kartuş, defter
+- terzi_kuru_temizleme: kuru temizleme, terzi, çamaşırhane, kuru temizlemeci, tadilat, ütüleme
+- temizlik_yikama: oto yıkama, araç yıkama, carwash, temizlik, deterjan, hijyen
+- nakliye: kargo, nakliye, aras kargo, yurtiçi kargo, mng kargo, ptt kargo
+- yurtdisi_seyahat: yurtdışı, duty free, schengen, vize ücreti, boarding pass, airlines
+- yurtici_seyahat: otogar, seyahat, turizm, otel, thy, pegasus
+- ulasim_taksi: taksi, taksimetre, bitaksi, metrobüs, marmaray, taksi durağı
+- personel_kiyafet: giyim, konfeksiyon, ayakkabı, tekstil, kıyafet, gömlek
+- yemek_icecek: restoran, lokanta, kafe, cafe, coffee, espressolab
+- cep_telefonu: turkcell, vodafone, türk telekom, gsm, kontör, faturalı hat
+- fotograf: fotoğraf, foto stüdyo, çekim hizmeti, vesikalık
+- tasit_bakim: oto servis, lastik, tuvturk, araç muayene, balans, rot ayarı
+- bina_bakim: tesisat, boya badana, elektrik tesisat, su tesisat, doğalgaz servis, klima bakım
+- demirbas_bakim: demirbaş, bakım sözleşmesi, teknik servis, cihaz onarım
+- temsil_agirlama: çiçekçi, ağırlama, organizasyon, çiçek, ikram, temsil
+- magaza_malzeme: hırdavat, nalburiye, klavye, kablo, askılık, kilit
+- vergi_harc: damga vergisi, tapu harcı, trafik cezası, harç, mtv, ruhsat harcı
+- diger_giderler: hiçbiri uymazsa

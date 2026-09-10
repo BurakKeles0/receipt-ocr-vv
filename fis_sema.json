@@ -1,0 +1,122 @@
+{
+  "type": "object",
+  "properties": {
+    "fis_sayisi": {
+      "type": "integer",
+      "description": "Gorselde bulunan belge sayisi"
+    },
+    "fisler": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sira": {
+            "type": "integer",
+            "description": "1den baslayan sira numarasi"
+          },
+          "konum": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Belgenin gorseldeki yeri, orn. sol ust"
+          },
+          "saglayici": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Isletmenin ticari unvani"
+          },
+          "tarih": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-AA-GG"
+          },
+          "toplam_tutar": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kdv_tutari": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kdv_orani": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Tek oran varsa; karma ise null"
+          },
+          "karma_kdv": {
+            "type": "boolean",
+            "description": "Belgede birden cok KDV orani var mi"
+          },
+          "kategori": {
+            "type": "string",
+            "enum": [
+              "otopark",
+              "yakit",
+              "noter",
+              "saglik",
+              "kirtasiye",
+              "terzi_kuru_temizleme",
+              "temizlik_yikama",
+              "nakliye",
+              "yurtdisi_seyahat",
+              "yurtici_seyahat",
+              "ulasim_taksi",
+              "personel_kiyafet",
+              "yemek_icecek",
+              "cep_telefonu",
+              "fotograf",
+              "tasit_bakim",
+              "bina_bakim",
+              "demirbas_bakim",
+              "temsil_agirlama",
+              "magaza_malzeme",
+              "vergi_harc",
+              "diger_giderler"
+            ]
+          },
+          "gerekce": {
+            "type": "string"
+          },
+          "guven": {
+            "type": "string",
+            "enum": [
+              "yuksek",
+              "orta",
+              "dusuk"
+            ]
+          }
+        },
+        "required": [
+          "sira",
+          "konum",
+          "saglayici",
+          "tarih",
+          "toplam_tutar",
+          "kdv_tutari",
+          "kdv_orani",
+          "karma_kdv",
+          "kategori",
+          "gerekce",
+          "guven"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "fis_sayisi",
+    "fisler"
+  ],
+  "additionalProperties": false
+}

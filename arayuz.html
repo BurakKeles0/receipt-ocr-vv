@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Görsel + Prompt → OpenAI</title>
+<style>
+  :root {
+    --zemin: #f6f7f9;
+    --kart: #ffffff;
+    --kenar: #dfe3e8;
+    --metin: #1c2024;
+    --soluk: #6b7280;
+    --vurgu: #4f46e5;
+    --vurgu-soluk: #eef2ff;
+    --hata: #b91c1c;
+    --hata-zemin: #fef2f2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --zemin: #16181d;
+      --kart: #1e2127;
+      --kenar: #333842;
+      --metin: #e7e9ee;
+      --soluk: #9aa1ad;
+      --vurgu: #818cf8;
+      --vurgu-soluk: #262a3d;
+      --hata: #fca5a5;
+      --hata-zemin: #2a1c1e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    background: var(--zemin);
+    color: var(--metin);
+    font: 15px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .sarmal { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 19px; margin: 0 0 2px; }
+  .altbaslik { color: var(--soluk); font-size: 13px; margin-bottom: 20px; }
+  .kart {
+    background: var(--kart);
+    border: 1px solid var(--kenar);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .ipucu { font-weight: 400; color: var(--soluk); }
+
+  /* Sürükle-bırak alanı */
+  #birakma {
+    border: 2px dashed var(--kenar);
+    border-radius: 10px;
+    padding: 30px 16px;
+    text-align: center;
+    color: var(--soluk);
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  #birakma:hover { border-color: var(--vurgu); }
+  #birakma.aktif { border-color: var(--vurgu); background: var(--vurgu-soluk); color: var(--vurgu); }
+  #birakma strong { color: var(--metin); display: block; font-size: 15px; margin-bottom: 4px; }
+  #birakma.aktif strong { color: var(--vurgu); }
+
+  #onizleme { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  #onizleme:empty { display: none; }
+  .kucuk { position: relative; width: 96px; }
+  .kucuk img {
+    width: 96px; height: 96px; object-fit: cover;
+    border-radius: 8px; border: 1px solid var(--kenar); display: block;
+  }
+  .kucuk .ad { font-size: 11px; color: var(--soluk); margin-top: 4px; word-break: break-all; line-height: 1.3; }
+  .kucuk button {
+    position: absolute; top: -7px; right: -7px;
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid var(--kenar); background: var(--kart); color: var(--metin);
+    cursor: pointer; font-size: 14px; line-height: 1; padding: 0;
+  }
+  .kucuk button:hover { background: var(--hata-zemin); color: var(--hata); }
+
+  textarea, input[type=text] {
+    width: 100%; padding: 10px 12px;
+    border: 1px solid var(--kenar); border-radius: 8px;
+    background: var(--zemin); color: var(--metin);
+    font: inherit; resize: vertical;
+  }
+  textarea:focus, input[type=text]:focus { outline: 2px solid var(--vurgu); outline-offset: -1px; }
+  #prompt { min-height: 110px; }
+  #sistem { min-height: 56px; }
+
+  .satir { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .satir > div { flex: 1 1 190px; }
+  select { width: 100%; padding: 10px 12px; border: 1px solid var(--kenar); border-radius: 8px;
+           background: var(--zemin); color: var(--metin); font: inherit; }
+
+  .onay { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--soluk); margin-top: 12px; }
+  .onay input { margin: 0; }
+
+  .alt { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+  button.gonder {
+    background: var(--vurgu); color: #fff; border: 0;
+    padding: 12px 26px; border-radius: 8px;
+    font: 600 15px inherit; cursor: pointer;
+  }
+  button.gonder:disabled { opacity: .55; cursor: default; }
+  .durum { font-size: 13px; color: var(--soluk); }
+
+  #sonucKart { display: none; }
+  #sonucKart.gorunur { display: block; }
+  #sonucBaslik { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  #sonuc { white-space: pre-wrap; word-wrap: break-word; margin: 0; font: inherit; }
+  #sonuc.hatali { color: var(--hata); }
+  .kopyala {
+    border: 1px solid var(--kenar); background: transparent; color: var(--soluk);
+    border-radius: 6px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .kopyala:hover { color: var(--metin); }
+  .kopyala.secili { color: var(--vurgu); border-color: var(--vurgu); }
+  .dugmeler { display: flex; gap: 6px; align-items: center; }
+  #gorunumSecici { display: flex; gap: 0; }
+  #gorunumSecici .kopyala:first-child { border-radius: 6px 0 0 6px; }
+  #gorunumSecici .kopyala:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  #token { font-size: 12px; color: var(--soluk); margin-top: 12px; }
+
+  /* Fiş modu sonucu */
+  .fis-ozet { font-weight: 600; margin-bottom: 12px; }
+  .fis-kart {
+    border: 1px solid var(--kenar); border-left: 3px solid var(--vurgu);
+    border-radius: 8px; padding: 11px 13px; margin-bottom: 10px;
+  }
+  .fis-kart.eksik { border-left-color: #d97706; }
+  .fis-bas { font-weight: 600; display: flex; justify-content: space-between; gap: 12px; }
+  .fis-yer { font-weight: 400; color: var(--soluk); font-size: 12px; white-space: nowrap; }
+  .fis-kod { font-family: ui-monospace, Consolas, monospace; font-size: 13px; margin: 5px 0; }
+  .fis-alan { color: var(--soluk); font-size: 12.5px; }
+  .fis-uyari { color: #d97706; font-size: 12.5px; margin-top: 5px; }
+  details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--soluk); }
+  details[open] summary { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="sarmal">
+  <h1>Görsel + Prompt → OpenAI</h1>
+  <div class="altbaslik">Görseli sürükleyip bırak veya <b>Ctrl+V</b> ile yapıştır, altına prompt'unu yaz.</div>
+
+  <div class="kart">
+    <div id="birakma">
+      <strong>Görseli buraya sürükle</strong>
+      tıklayarak seç · Ctrl+V ile ekran görüntüsü yapıştır · birden fazla olabilir
+    </div>
+    <input type="file" id="dosya" accept="image/*" multiple hidden>
+    <div id="onizleme"></div>
+  </div>
+
+  <div class="kart">
+    <label for="prompt">Prompt <span class="ipucu">— modele ne sormak istiyorsan (Ctrl+Enter ile gönder)</span></label>
+    <textarea id="prompt" placeholder="Örn: Bu fişteki firma adı, tarih, KDV ve toplam tutarı JSON olarak ver."></textarea>
+
+    <div class="onay">
+      <input type="checkbox" id="kucult" checked>
+      <label for="kucult" style="margin:0; font-weight:400;">Görseli 2048px'e küçült (daha az token, daha hızlı)</label>
+    </div>
+    <div class="onay">
+      <input type="checkbox" id="jsonModu">
+      <label for="jsonModu" style="margin:0; font-weight:400;">Cevabı JSON olarak zorla</label>
+    </div>
+    <div class="onay">
+      <input type="checkbox" id="fisModu">
+      <label for="fisModu" style="margin:0; font-weight:400;">
+        <b>Fiş modu</b> — fotoğraftaki tüm fişleri oku ve Excel'den masraf kodu ata
+        <span class="ipucu">(prompt'a gerek yok)</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="kart">
+    <details>
+      <summary>Gelişmiş ayarlar</summary>
+      <div class="satir" style="margin-top:10px">
+        <div>
+          <label for="model">Model</label>
+          <input type="text" id="model" list="modelListesi" placeholder="gpt-4o">
+          <datalist id="modelListesi"></datalist>
+        </div>
+        <div>
+          <label for="detay">Görsel detayı</label>
+          <select id="detay">
+            <option value="auto">auto</option>
+            <option value="low">low (ucuz)</option>
+            <option value="high">high (detaylı)</option>
+          </select>
+        </div>
+        <div>
+          <label for="tip">Masraf tipi <span class="ipucu">(fiş modu)</span></label>
+          <select id="tip">
+            <option value="P">P — personel</option>
+            <option value="Y">Y — yönetici</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label for="sistem">Sistem mesajı <span class="ipucu">— modelin rolü (opsiyonel)</span></label>
+        <textarea id="sistem" placeholder="Örn: Sen bir fiş okuma asistanısın. Sadece geçerli JSON döndür."></textarea>
+      </div>
+    </details>
+  </div>
+
+  <div class="alt">
+    <button class="gonder" id="gonder">Gönder</button>
+    <span class="durum" id="durum"></span>
+  </div>
+
+  <div class="kart" id="sonucKart" style="margin-top:16px">
+    <div id="sonucBaslik">
+      <label style="margin:0">Cevap</label>
+      <div class="dugmeler">
+        <!-- Fiş modunda görünür: aynı sonucu liste ya da ham JSON olarak göster. -->
+        <span id="gorunumSecici" hidden>
+          <button class="kopyala secili" id="gorunumListe">Liste</button>
+          <button class="kopyala" id="gorunumJson">JSON</button>
+        </span>
+        <button class="kopyala" id="indir" hidden>JSON indir</button>
+        <button class="kopyala" id="kopyala">Kopyala</button>
+      </div>
+    </div>
+    <pre id="sonuc"></pre>
+    <div id="token"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const birakma = $("birakma"), onizleme = $("onizleme");
+let gorseller = [];   // {ad, dataUri}
+
+/* ---------- Görsel ekleme ---------- */
+
+function dosyaEkle(dosyalar) {
+  for (const d of dosyalar) {
+    if (!d.type.startsWith("image/")) continue;
+    const okuyucu = new FileReader();
+    okuyucu.onload = async (e) => {
+      const kaynak = e.target.result;
+      const uri = $("kucult").checked ? await kucult(kaynak) : kaynak;
+      gorseller.push({ ad: d.name || "yapistirilan.png", dataUri: uri });
+      ciz();
+    };
+    okuyucu.readAsDataURL(d);
+  }
+}
+
+function kucult(dataUri, enUzunKenar = 2048) {
+  return new Promise((coz) => {
+    const img = new Image();
+    img.onload = () => {
+      const oran = Math.min(1, enUzunKenar / Math.max(img.width, img.height));
+      if (oran === 1) return coz(dataUri);            // zaten küçük
+      const tuval = document.createElement("canvas");
+      tuval.width = Math.round(img.width * oran);
+      tuval.height = Math.round(img.height * oran);
+      tuval.getContext("2d").drawImage(img, 0, 0, tuval.width, tuval.height);
+      coz(tuval.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => coz(dataUri);
+    img.src = dataUri;
+  });
+}
+
+function ciz() {
+  onizleme.innerHTML = "";
+  gorseller.forEach((g, i) => {
+    const kutu = document.createElement("div");
+    kutu.className = "kucuk";
+    const resim = document.createElement("img");
+    resim.src = g.dataUri;
+    const ad = document.createElement("div");
+    ad.className = "ad";
+    ad.textContent = g.ad;
+    const sil = document.createElement("button");
+    sil.textContent = "×";
+    sil.title = "Kaldır";
+    sil.onclick = () => { gorseller.splice(i, 1); ciz(); };
+    kutu.append(resim, ad, sil);
+    onizleme.append(kutu);
+  });
+}
+
+birakma.onclick = () => $("dosya").click();
+$("dosya").onchange = (e) => { dosyaEkle(e.target.files); e.target.value = ""; };
+
+// Bırakma alanı sadece görsel geri bildirim verir; ekleme işini aşağıdaki
+// window dinleyicisi yapar (ikisi birden eklerse görsel iki kez giriyordu).
+["dragenter", "dragover"].forEach(o =>
+  birakma.addEventListener(o, (e) => { e.preventDefault(); birakma.classList.add("aktif"); }));
+["dragleave", "drop"].forEach(o =>
+  birakma.addEventListener(o, () => birakma.classList.remove("aktif")));
+
+// Sayfanın herhangi bir yerine bırakmak da çalışsın
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => { e.preventDefault(); dosyaEkle(e.dataTransfer.files); });
+
+// Ctrl+V ile ekran görüntüsü yapıştırma
+window.addEventListener("paste", (e) => {
+  const dosyalar = [...(e.clipboardData?.files || [])];
+  if (dosyalar.length) { e.preventDefault(); dosyaEkle(dosyalar); }
+});
+
+/* ---------- Gönderme ---------- */
+
+async function gonder() {
+  const fisModu = $("fisModu").checked;
+  const prompt = $("prompt").value.trim();
+
+  // Fiş modunda istem dosyaları sunucuda hazır; kullanıcıdan prompt istemiyoruz.
+  if (!fisModu && !prompt) { $("prompt").focus(); return; }
+  if (fisModu && !gorseller.length) { yaz("Fiş modu için bir fotoğraf ekleyin.", true); return; }
+
+  $("gonder").disabled = true;
+  $("durum").textContent = fisModu ? "Fişler okunuyor…" : "Gönderiliyor…";
+  $("sonucKart").classList.remove("gorunur");
+
+  const baslangic = Date.now();
+  try {
+    const cevap = await fetch(fisModu ? "/api/fis" : "/api/sor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt,
+        gorseller: gorseller.map(g => g.dataUri),
+        model: $("model").value.trim(),
+        sistem: $("sistem").value.trim(),
+        detay: $("detay").value,
+        json_modu: $("jsonModu").checked,
+        tip: $("tip").value,
+      }),
+    });
+    const veri = await cevap.json();
+    if (veri.hata) yaz("HATA: " + veri.hata, true);
+    else if (veri.fis) fisYaz(veri.fis, veri.gorunum, veri.ozet);
+    else yaz(veri.metin, false);
+
+    const sn = ((Date.now() - baslangic) / 1000).toFixed(1);
+    $("token").textContent = veri.kullanim
+      ? `${veri.model} · ${sn} sn · girdi ${veri.kullanim.prompt_tokens ?? "?"} / çıktı ${veri.kullanim.completion_tokens ?? "?"} token`
+      : `${sn} sn`;
+  } catch (h) {
+    yaz("Sunucuya ulaşılamadı: " + h.message, true);
+    $("token").textContent = "";
+  } finally {
+    $("gonder").disabled = false;
+    $("durum").textContent = "";
+  }
+}
+
+/* Fiş modu sonucunu okunur biçimde çizer. Kod atanamayan fişler işaretlenir:
+   boş alana bakıp "veri gelmemiş" sanılmasın diye sebebi de yazıyoruz. */
+/* fis      : yapılandırılabilir çıktı (JSON görünümü ve indirme için)
+   gorunum  : sabit adlı kayıtlar (kartları çizmek için) — kullanıcı
+              ayarlar.MASRAF_CIKTI_ALANLARI'nı değiştirse de kartlar bozulmaz */
+function fisYaz(fis, gorunum, sayac, sakla = true) {
+  if (sakla) { sonFis = fis; sonGorunum = gorunum; sonOzet = sayac; fisDugmeleri(true); }
+  const kap = document.createElement("div");
+  const ozet = document.createElement("div");
+  ozet.className = "fis-ozet";
+  ozet.textContent = `${sayac.fis_sayisi} fiş bulundu · ${sayac.kod_atanan} tanesine masraf kodu atandı`;
+  kap.append(ozet);
+
+  for (const u of sayac.uyarilar || []) {
+    const s = document.createElement("div");
+    s.className = "fis-uyari";
+    s.textContent = "! " + u;
+    kap.append(s);
+  }
+
+  for (const f of gorunum) {
+    const kod = f.expenseCode;
+    const kutu = document.createElement("div");
+    kutu.className = "fis-kart" + (f.warnings.length ? " eksik" : "");
+
+    const bas = document.createElement("div");
+    bas.className = "fis-bas";
+    bas.textContent = `${f.index}. ${f.supplier || "(unvan okunamadı)"}`;
+    const yer = document.createElement("span");
+    yer.className = "fis-yer";
+    yer.textContent = `${f.position || "-"} · güven: ${f.confidence}`;
+    bas.append(yer);
+
+    const kodSatiri = document.createElement("div");
+    kodSatiri.className = "fis-kod";
+    kodSatiri.textContent = `${kod} — ${f.expenseDescription}`;
+
+    const alanlar = document.createElement("div");
+    alanlar.className = "fis-alan";
+    alanlar.textContent = `tarih: ${f.date ?? "-"}   toplam: ${f.totalAmount ?? "-"}   `
+                        + `KDV: ${f.vatAmount ?? "-"}   oran: ${f.vatRate ?? "-"}   `
+                        + `kategori: ${f.category}`;
+
+    kutu.append(bas, kodSatiri, alanlar);
+    for (const u of f.warnings) {
+      const s = document.createElement("div");
+      s.className = "fis-uyari";
+      s.textContent = "– " + u;
+      kutu.append(s);
+    }
+    kap.append(kutu);
+  }
+
+  $("sonuc").textContent = "";
+  $("sonuc").append(kap);
+  $("sonuc").classList.remove("hatali");
+  $("sonucKart").classList.add("gorunur");
+  $("sonucKart").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ---------- Fiş modu: liste / JSON görünümü ---------- */
+
+let sonFis = null;          // en son fiş sonucu (yapılandırılabilir çıktı)
+let sonGorunum = null;      // aynı sonucun sabit adlı hâli (kart çizimi)
+let sonOzet = null;         // sabit adlı sayaçlar (fis_sayisi/kod_atanan/uyarilar)
+
+function gorunumSec(json) {
+  if (!sonFis) return;
+  $("gorunumJson").classList.toggle("secili", json);
+  $("gorunumListe").classList.toggle("secili", !json);
+  if (json) {
+    $("sonuc").textContent = JSON.stringify(sonFis, null, 2);
+    $("sonuc").classList.remove("hatali");
+  } else {
+    fisYaz(sonFis, sonGorunum, sonOzet, false);
+  }
+}
+
+function fisDugmeleri(varMi) {
+  $("gorunumSecici").hidden = !varMi;
+  $("indir").hidden = !varMi;
+}
+
+$("gorunumListe").onclick = () => gorunumSec(false);
+$("gorunumJson").onclick = () => gorunumSec(true);
+
+$("indir").onclick = () => {
+  if (!sonFis) return;
+  const damga = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  const adres = URL.createObjectURL(
+    new Blob([JSON.stringify(sonFis, null, 2)], { type: "application/json" }));
+  const bag = document.createElement("a");
+  bag.href = adres;
+  bag.download = `fisler_${damga}.json`;
+  // Bağlantı DOM'da olmalı (bazı tarayıcılar kopuk düğümde click()'i yok sayıyor)
+  // ve blob adresi hemen iptal edilirse indirme yarıda kesilebiliyor.
+  document.body.append(bag);
+  bag.click();
+  bag.remove();
+  setTimeout(() => URL.revokeObjectURL(adres), 10000);
+};
+
+function yaz(metin, hatali) {
+  sonFis = null;
+  sonGorunum = null;
+  sonOzet = null;
+  fisDugmeleri(false);
+  $("sonuc").textContent = metin;
+  $("sonuc").classList.toggle("hatali", hatali);
+  $("sonucKart").classList.add("gorunur");
+  $("sonucKart").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function fisModuYansit() {
+  const acik = $("fisModu").checked;
+  $("prompt").disabled = acik;
+  $("prompt").placeholder = acik
+    ? "Fiş modunda hazır istem kullanılıyor, buraya yazmana gerek yok."
+    : "Örn: Bu fişteki firma adı, tarih, KDV ve toplam tutarı JSON olarak ver.";
+}
+$("fisModu").addEventListener("change", fisModuYansit);
+fisModuYansit();
+
+$("gonder").onclick = gonder;
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") gonder();
+});
+$("kopyala").onclick = async () => {
+  // Aktif görünüm ne ise o kopyalanır: liste görünümünde kart metni,
+  // JSON görünümünde ham JSON.
+  try {
+    await navigator.clipboard.writeText($("sonuc").textContent);
+    $("kopyala").textContent = "Kopyalandı";
+  } catch {
+    // Sayfa odakta değilse veya izin yoksa pano reddediyor; sessiz kalmıyoruz.
+    $("kopyala").textContent = "Kopyalanamadı";
+  }
+  setTimeout(() => ($("kopyala").textContent = "Kopyala"), 1500);
+};
+
+/* ---------- Ayarları hatırla + model listesi ---------- */
+
+for (const alan of ["model", "sistem", "detay", "tip"]) {
+  const kayitli = localStorage.getItem("ayar_" + alan);
+  if (kayitli) $(alan).value = kayitli;
+  $(alan).addEventListener("change", () => localStorage.setItem("ayar_" + alan, $(alan).value));
+}
+{ // onay kutusu ayri: value degil checked saklanir
+  for (const kutu of ["jsonModu", "fisModu"]) {
+    const k = localStorage.getItem("ayar_" + kutu);
+    if (k !== null) $(kutu).checked = k === "true";
+    $(kutu).addEventListener("change", () => localStorage.setItem("ayar_" + kutu, $(kutu).checked));
+  }
+}
+
+fetch("/api/modeller")
+  .then(c => c.json())
+  .then(v => {
+    if (!v.modeller) return;
+    $("modelListesi").innerHTML = v.modeller.map(m => `<option value="${m}">`).join("");
+    if (!$("model").value) $("model").value = v.varsayilan || "";
+  })
+  .catch(() => {});
+
+if (!$("model").value) $("model").placeholder = "gpt-4o";
+$("prompt").focus();
+</script>
+</body>
+</html>

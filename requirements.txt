@@ -1,0 +1,3 @@
+# Zorunlu bagimlilik yok; asagidaki sadece EXIF donusu duzeltmesi icin.
+# Kurulu degilse arac calisir, tek seferlik uyari verir.
+pillow>=10.0
