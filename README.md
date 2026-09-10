@@ -7,7 +7,7 @@ istemcisi de var.
 Zincir:
 
 ```
-fotoğraf → EXIF düzeltme → model → JSON → KDV tutarlılık kontrolü
+fotoğraf → EXIF düzeltme → arka planı kırpma → model → JSON → KDV kontrolü
         → Excel'den masraf kodu → kayıtlar
 ```
 
