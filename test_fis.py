@@ -356,8 +356,98 @@ def test_exif():
             gpt_gorsel.gorseli_data_uri_yap("https://x.com/a.jpg") == "https://x.com/a.jpg")
 
 
+def _metinli_gorsel(g, y, metin_kutusu, arka=(238, 238, 238)):
+    """Belirtilen dikdörtgene yazı basılmış bir test görseli üretir.
+
+    Arka planı da AÇIK renk yapıyoruz: fiş beyaz masada beyazdır, kırpmanın
+    parlaklığa değil metin dokusuna bakması gerektiğini test etsin diye.
+    """
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (g, y), arka)
+    d = ImageDraw.Draw(im)
+    x0, y0, x1, y1 = metin_kutusu
+    d.rectangle([x0, y0, x1, y1], fill=(252, 252, 250))
+    # Yazıyı kutunun GENİŞLİĞİNCE yayıyoruz: kırpma kağıdı değil METNİ arıyor,
+    # dar bir yazı bloğu bıraksak kırpma haklı olarak ondan dar bir kutu bulur.
+    satir = y0 + 8
+    while satir < y1 - 12:
+        sut = x0 + 8
+        while sut < x1 - 60:
+            d.text((sut, satir), "URUN %10 *12,34", fill=(10, 10, 10))
+            sut += 90
+        satir += 16
+    return im
+
+
+def _bayt(im, bicim="JPEG"):
+    import io as _io
+    t = _io.BytesIO()
+    im.save(t, bicim, quality=95)
+    return t.getvalue()
+
+
+def test_kirpma():
+    baslik("7) Arka planı kırpma")
+    try:
+        from PIL import Image
+    except ImportError:
+        kontrol("Pillow kurulu (kırpma için gerekli)", False, "pip install pillow")
+        return
+
+    # 1) Bol arka planlı fotoğraf: metin bölgesine kırpılmalı
+    im = _metinli_gorsel(1200, 1600, (500, 300, 760, 1300))
+    yeni, mime, not_ = gpt_gorsel.arka_plani_kirp(_bayt(im), "image/jpeg")
+    boyut = Image.open(io.BytesIO(yeni)).size
+    kontrol("bol arka planlı fotoğraf kırpıldı", boyut != (1200, 1600), boyut)
+    kontrol("kırpma notu açıklayıcı", "kırpıldı" in not_, not_)
+    # Metin bloğu 260x1000; kırpılan görsel onu tümüyle kapsamalı (kesmemeli)
+    # ama orijinalden (1200x1600) belirgin küçük olmalı.
+    kontrol("metin kenarları kesilmedi", boyut[0] >= 250 and boyut[1] >= 990, boyut)
+    kontrol("boş alan gerçekten atıldı", boyut[0] < 600 and boyut[1] < 1400, boyut)
+
+    # 2) Zaten sıkı bir görsel: tekrar kırpılmamalı (çift kırpma kalite kaybı)
+    sik = _metinli_gorsel(400, 1200, (10, 10, 390, 1190))
+    ayni, _, not2 = gpt_gorsel.arka_plani_kirp(_bayt(sik), "image/jpeg")
+    kontrol("zaten dolu görsel kırpılmadı", "kırpacak boş alan yok" in not2, not2)
+
+    # 3) Kapatma anahtarı
+    gpt_gorsel.ARKA_PLAN_KIRP = False
+    try:
+        b = _bayt(im)
+        kapali, _, not3 = gpt_gorsel.arka_plani_kirp(b, "image/jpeg")
+        kontrol("ARKA_PLAN_KIRP=False kırpmıyor", kapali == b and "kapalı" in not3, not3)
+    finally:
+        gpt_gorsel.ARKA_PLAN_KIRP = True
+
+    # 4) Bozuk veri: çökmemeli, görseli olduğu gibi geri vermeli
+    bozuk = b"bu bir gorsel degil"
+    geri, _, not4 = gpt_gorsel.arka_plani_kirp(bozuk, "image/jpeg")
+    kontrol("bozuk veri çökmüyor, olduğu gibi dönüyor", geri == bozuk, not4)
+
+    # 5) Boş/düz görsel: metin yok, kırpma yapılmamalı
+    from PIL import Image as _I
+    duz = _I.new("RGB", (800, 600), (240, 240, 240))
+    dz, _, not5 = gpt_gorsel.arka_plani_kirp(_bayt(duz), "image/jpeg")
+    kontrol("düz görselde kırpma yapılmıyor",
+            "kırpılmadı" in not5 or dz == _bayt(duz), not5)
+
+    # 6) Sıra: önce EXIF sonra kırpma. Ters duran bir fotoğrafın data URI yolunda
+    #    hem döndürülüp hem kırpılmış olması gerekir.
+    exif = Image.Exif(); exif[274] = 3          # 180 derece
+    ters = _metinli_gorsel(1200, 1600, (500, 300, 760, 1300)).rotate(180)
+    t = io.BytesIO(); ters.save(t, "JPEG", quality=95, exif=exif)
+    uri = gpt_gorsel.gorseli_data_uri_yap(
+        "data:image/jpeg;base64," + base64.b64encode(t.getvalue()).decode())
+    son = Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1])))
+    kontrol("EXIF ve kırpma birlikte uygulanıyor",
+            son.size != (1200, 1600) and son.size[1] > son.size[0], son.size)
+
+    # 7) Otsu eşiği: tek renkli histogramda çökmemeli
+    kontrol("Otsu boş histogramda çökmüyor", gpt_gorsel._otsu_esigi([0] * 256) == 0)
+
+
 def test_arayuz():
-    baslik("8) Arayüz sunucusu")
+    baslik("9) Arayüz sunucusu")
     import arayuz
     asil = gpt_gorsel.istek_gonder
     sunucu = None
@@ -489,7 +579,7 @@ def test_arayuz():
 
 
 def test_erisim():
-    baslik("9) Ağ erişimi ve parola koruması")
+    baslik("10) Ağ erişimi ve parola koruması")
     import arayuz
     asil_parola = arayuz.PAROLA
     sunucu = None
@@ -796,7 +886,7 @@ def test_karma_bolme():
 
 
 def test_istemler():
-    baslik("10) İstem dosyaları")
+    baslik("11) İstem dosyaları")
     sistem = (KLASOR / "fis_sistem_istemi.txt").read_text(encoding="utf-8")
     kullanici = (KLASOR / "fis_kullanici_istemi.txt").read_text(encoding="utf-8")
     kontrol("sistem istemi çok-fiş anlatıyor", "BELGELERİ AYIRMA" in sistem)
@@ -868,6 +958,7 @@ def main():
     test_karma_bolme()
     test_istek()
     test_exif()
+    test_kirpma()
     test_arayuz()
     test_erisim()
     test_istemler()

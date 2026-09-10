@@ -355,6 +355,39 @@ bozuldu. Yani sonuç, fotoğrafın nasıl çekildiğine bağlı hale geliyordu.
 Düzeltme `gpt_gorsel.exif_duzelt_bayt` içinde, hem komut satırı hem arayüz
 yolunu kapsıyor. Pillow yoksa uygulanamaz (bu yüzden kurulması önerilir).
 
+### Arka planı kırpma
+
+Fotoğrafın boş masa kısmı atılıp fiş kadraja doldurulur. **Çözünürlüğe
+dokunulmaz** — sadece metin bulunmayan kenarlar kesilir.
+
+Neden bu kadar işe yarıyor: OpenAI görseli 2048'e sığdırıp **kısa kenarı 768
+piksele** indiriyor. 3024×4032'lik bir fotoğrafta fiş karenin dörtte biri
+kadarsa, o 768 pikselin ancak ~200'ü fişe düşüyor. Kırpınca aynı bütçenin
+tamamı fişe ayrılıyor.
+
+**Ölçüm** (GÜRMEN fişi, 3'er deneme, gpt-4o):
+
+| | Sonuç |
+|---|---|
+| Kırpma kapalı | **0/3 doğru** — TOPKDV 11.347,82 okunuyordu (gerçeği 1.347,82) |
+| Kırpma açık | **3/3 doğru** — `P.001.0013.10`, 14.826,00, %10 |
+
+Token maliyeti **değişmiyor** (ikisi de 4175). Zaten sıkı çekilmiş fotoğraflarda
+sonuç aynı kalıyor (KOTON: 3/3 → 3/3).
+
+Parlaklıkla ayırmak işe yaramıyor — fiş beyaz, masa da beyaz. Onun yerine
+**metin dokusu** aranıyor: morfolojik gradyan (Pillow `MaxFilter - MinFilter`)
+ile kenar yoğunluğu çıkarılıp Otsu eşiğiyle ikiliye çevriliyor, sonra
+satır/sütun profillerinden metin bölgesinin sınırları bulunuyor. Tespit
+küçültülmüş bir kopyada yapılıyor (~0,3 sn), kırpma tam çözünürlüklüden.
+
+Güvenlik sınırları: tespit edilen alan %5'ten küçükse (fişi kesme riski) ya da
+%92'den büyükse (kırpacak boş alan yok) dokunulmuyor. Çok fişli bir fotoğrafta
+fişler kareyi zaten doldurduğu için kırpma devreye girmiyor — orada kazanç
+sağlamak için fotoğrafı fiş fiş bölmek gerekir, o henüz yapılmadı.
+
+Kapatmak için `gpt_gorsel.ARKA_PLAN_KIRP = False`.
+
 ### Modelin masraf kodu üretmemesi
 
 Model kategoriyi 22'lik sabit listeden seçer; kod, kategori + masraf tipi + KDV

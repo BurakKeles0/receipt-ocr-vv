@@ -73,6 +73,20 @@ class Sunucu(BaseHTTPRequestHandler):
                     return True
             except Exception:
                 pass
+        # İstek gövdesini OKUYUP ATIYORUZ. Okumadan cevap verirsek keep-alive
+        # bağlantısında okunmamış bayt kalıyor ve Windows bağlantıyı resetliyor:
+        # istemci temiz bir 401 yerine "connection aborted" görüyor, yani
+        # tarayıcı parola sormuyor. (Testte yakalandı.)
+        try:
+            uzunluk = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            uzunluk = 0
+        while uzunluk > 0:
+            parca = self.rfile.read(min(uzunluk, 65536))
+            if not parca:
+                break
+            uzunluk -= len(parca)
+
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Fis Okuyucu"')
         self.send_header("Content-Length", "0")

@@ -54,6 +54,26 @@ VARSAYILAN_SICAKLIK = 0
 #           üretmektense token ödemeyi tercih ediyoruz.
 GORSEL_DETAYI = "auto"
 
+# --- Arka planı kırpma ------------------------------------------------------
+# Fotoğrafın boş masa kısmını atıp fişi kadraja doldurur. ÇÖZÜNÜRLÜĞE DOKUNMAZ.
+#
+# Neden çok işe yarıyor (ÖLÇÜLDÜ): OpenAI görseli 2048'e sığdırıp KISA KENARI
+# 768 piksele indiriyor. 3024x4032'lik bir fotoğrafta fiş karenin dörtte biri
+# kadarsa, o 768 pikselin ancak ~200'ü fişe düşüyor. Kırpınca aynı bütçenin
+# tamamı fişe ayrılıyor — token maliyeti DEĞİŞMİYOR, çözünürlük üçe katlanıyor.
+#     GÜRMEN fişi, 3'er deneme:  tam fotoğraf 0/3 doğru, sıkı kırpma 3/3 doğru.
+#     (Tam fotoğrafta TOPKDV 11.347,82 okunuyordu, gerçeği 1.347,82.)
+#
+# Parlaklıkla ayırmak işe yaramıyor: fiş beyaz, masa da beyaz. Onun yerine
+# METİN DOKUSU aranıyor — basılı yazı çok kenar üretir, düz masa üretmez.
+ARKA_PLAN_KIRP = True
+KIRPMA_TESPIT_KENARI = 900      # tespit bu boyuta küçültülmüş kopyada yapılır
+KIRPMA_PAY_ORANI = 0.02         # bulunan bölgenin etrafında bırakılan pay
+# Güvenlik sınırları: aşırı küçük tespit fişi kesebilir, aşırı büyük tespitte
+# kırpmanın kazancı yok. İki uçta da dokunmadan geçiyoruz.
+KIRPMA_MIN_KAPSAM = 0.05
+KIRPMA_MAX_KAPSAM = 0.92
+
 
 class ApiHatasi(Exception):
     def __init__(self, kod, mesaj):
@@ -152,6 +172,115 @@ def exif_duzelt_bayt(bayt, mime):
         return bayt, mime
 
 
+def _otsu_esigi(histogram):
+    """Otsu yöntemiyle iki sınıfı en iyi ayıran eşiği bulur.
+
+    Sabit bir eşik yerine bunu kullanıyoruz: kenar yoğunluğu fotoğrafın
+    aydınlatmasına ve odağına göre değişiyor, sabit eşik bir fotoğrafta her şeyi
+    metin sanıyor, ötekinde hiçbir şeyi bulamıyor.
+    """
+    toplam = sum(histogram)
+    if not toplam:
+        return 0
+    genel = sum(i * h for i, h in enumerate(histogram))
+    arka_agirlik = arka_toplam = 0.0
+    en_iyi_varyans, en_iyi_esik = -1.0, 0
+    for esik in range(256):
+        arka_agirlik += histogram[esik]
+        if arka_agirlik == 0:
+            continue
+        on_agirlik = toplam - arka_agirlik
+        if on_agirlik == 0:
+            break
+        arka_toplam += esik * histogram[esik]
+        arka_ort = arka_toplam / arka_agirlik
+        on_ort = (genel - arka_toplam) / on_agirlik
+        varyans = arka_agirlik * on_agirlik * (arka_ort - on_ort) ** 2
+        if varyans > en_iyi_varyans:
+            en_iyi_varyans, en_iyi_esik = varyans, esik
+    return en_iyi_esik
+
+
+def _metin_kutusu(im):
+    """Metin içeren bölgenin sınırlarını döndürür: (x0, y0, x1, y1) veya None.
+
+    Tespit küçültülmüş bir kopyada yapılıp sonuç orijinal ölçeğe geri çarpılıyor;
+    kırpma her zaman TAM ÇÖZÜNÜRLÜKLÜ görselden yapılıyor.
+    """
+    from PIL import Image, ImageChops, ImageFilter
+
+    oran = min(KIRPMA_TESPIT_KENARI / max(im.size), 1.0)
+    kucuk = (im.resize((max(1, int(im.width * oran)), max(1, int(im.height * oran))),
+                       Image.BILINEAR) if oran < 1 else im).convert("L")
+
+    # Morfolojik gradyan: her pikselin komşularındaki en açık ve en koyu değerin
+    # farkı. Basılı yazının kenarlarında yüksek, düz masada sıfıra yakın.
+    kenar = ImageChops.difference(kucuk.filter(ImageFilter.MaxFilter(3)),
+                                  kucuk.filter(ImageFilter.MinFilter(3)))
+    esik = _otsu_esigi(kenar.histogram())
+    ikili = kenar.point(lambda v: 255 if v > esik else 0)
+
+    # Sütun/satır profilleri. resize(..., BOX) her sütunun ortalamasını veriyor;
+    # piksel piksel dolaşmaktan çok daha hızlı ve numpy gerektirmiyor.
+    g, y = ikili.size
+    sutunlar = list(ikili.resize((g, 1), Image.BOX).getdata())
+    satirlar = list(ikili.resize((1, y), Image.BOX).getdata())
+
+    def aralik(profil):
+        if not profil:
+            return None
+        sinir = max(profil) * 0.15      # gürültü lekelerini ele
+        dolu = [i for i, v in enumerate(profil) if v >= sinir]
+        return (dolu[0], dolu[-1]) if dolu else None
+
+    x = aralik(sutunlar)
+    yy = aralik(satirlar)
+    if not x or not yy:
+        return None
+    return (int(x[0] / oran), int(yy[0] / oran),
+            int(x[1] / oran), int(yy[1] / oran))
+
+
+def arka_plani_kirp(bayt, mime):
+    """Fotoğraftaki boş alanı atar. (yeni_bayt, yeni_mime, bilgi) döner.
+
+    Çözünürlüğe DOKUNMAZ; sadece metin bulunmayan kenarları keser.
+    """
+    if not ARKA_PLAN_KIRP:
+        return bayt, mime, "kırpma kapalı"
+    try:
+        from PIL import Image
+    except ImportError:
+        return bayt, mime, "Pillow yok, kırpılmadı"
+
+    try:
+        im = Image.open(io.BytesIO(bayt))
+        im.load()
+        kutu = _metin_kutusu(im)
+        if kutu is None:
+            return bayt, mime, "metin bölgesi bulunamadı, kırpılmadı"
+
+        x0, y0, x1, y1 = kutu
+        pay = int(KIRPMA_PAY_ORANI * max(im.size))
+        x0, y0 = max(0, x0 - pay), max(0, y0 - pay)
+        x1, y1 = min(im.width, x1 + pay), min(im.height, y1 + pay)
+        if x1 <= x0 or y1 <= y0:
+            return bayt, mime, "geçersiz kırpma alanı, kırpılmadı"
+
+        kapsam = ((x1 - x0) * (y1 - y0)) / (im.width * im.height)
+        if kapsam < KIRPMA_MIN_KAPSAM:
+            return bayt, mime, f"tespit çok küçük (%{100*kapsam:.0f}), kırpılmadı"
+        if kapsam > KIRPMA_MAX_KAPSAM:
+            return bayt, mime, f"kırpacak boş alan yok (%{100*kapsam:.0f}), kırpılmadı"
+
+        tampon = io.BytesIO()
+        im.crop((x0, y0, x1, y1)).convert("RGB").save(tampon, "JPEG", quality=95)
+        return (tampon.getvalue(), "image/jpeg",
+                f"kırpıldı: {im.width}x{im.height} -> {x1-x0}x{y1-y0} (%{100*kapsam:.0f})")
+    except Exception as hata:
+        return bayt, mime, f"kırpılamadı ({hata}), görsel olduğu gibi gönderildi"
+
+
 def gorseli_data_uri_yap(yol):
     """Görseli base64 data URI'ye çevirir; http(s) linki ise dokunmaz.
 
@@ -180,7 +309,11 @@ def gorseli_data_uri_yap(yol):
         mime = mimetypes.guess_type(dosya.name)[0] or "image/jpeg"
         bayt = dosya.read_bytes()
 
+    # Önce EXIF (görsel düz dursun), sonra kırpma (tespit düz görselde çalışsın).
     bayt, mime = exif_duzelt_bayt(bayt, mime)
+    bayt, mime, kirpma_notu = arka_plani_kirp(bayt, mime)
+    if kirpma_notu and not kirpma_notu.startswith("kırpma kapalı"):
+        print(f"[kırpma] {kirpma_notu}", file=sys.stderr)
     return f"data:{mime};base64," + base64.b64encode(bayt).decode("ascii")
 
 
