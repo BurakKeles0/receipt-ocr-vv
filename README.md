@@ -67,9 +67,43 @@ için terminalde Ctrl+C.
   "Dosyadaki hâline döndür" düğmesi kutuyu geri alır. Tarayıcıda saklanmıyor:
   dosya tek kaynak kalsın, eski bir kopya sessizce üstüne binmesin diye.
 
-Sunucu yalnızca `127.0.0.1`'e bağlanır. API anahtarı tarayıcıya hiç gitmez;
-isteği Python tarafı atar. Sunucu diskten dosya okumaz, sadece tarayıcının
-gönderdiği veriyi kabul eder.
+Sunucu varsayılan olarak yalnızca `127.0.0.1`'e bağlanır. API anahtarı
+tarayıcıya hiç gitmez; isteği Python tarafı atar. Sunucu diskten dosya okumaz,
+sadece tarayıcının gönderdiği veriyi kabul eder.
+
+#### Aynı ağdaki diğer cihazlardan erişim
+
+```bash
+python arayuz.py --ag --parola gizli-bir-sey
+```
+
+Açılışta hem yerel hem ağ adresi yazdırılır (`http://172.21.0.205:8765/` gibi);
+telefon ya da başka bilgisayardan o adrese girilir.
+
+**Parolayı atlamayın.** Sunucu sizin API anahtarınızla istek atıyor: parolasız
+açarsanız ağdaki herkes sayfayı açıp sizin kontörünüzü harcayabilir ve okunan
+fişleri görebilir. `--parola` verilmediğinde araç açılışta bunu uyarır ama
+çalışmayı sürdürür. Parola `FIS_OKUMA_PAROLA` ortam değişkeniyle de verilebilir.
+
+Koruma HTTP Basic ile: tarayıcı kullanıcı adı da sorarsa boş bırakılabilir,
+yalnızca parola alanı doldurulur. Sayfa dışındaki uçlar (`/api/fis`,
+`/api/istem`) da korunur. Bunun **şifreleme olmadığını** bilin: düz HTTP
+üzerinde parola base64'tür, aynı ağı dinleyen biri okuyabilir. Amaç kazara
+erişimi kesmek, düşman bir ağda güvenlik sağlamak değil.
+
+Windows Güvenlik Duvarı bağlantıyı engellerse portu açmak gerekir (yönetici
+olarak PowerShell):
+
+```powershell
+New-NetFirewallRule -DisplayName "Fis Okuyucu" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private
+```
+
+`-Profile Private` bilerek: kuralı yalnızca özel ağlarda geçerli kılar, kafe
+gibi genel ağlarda açmaz. İşiniz bitince kaldırmak için:
+
+```powershell
+Remove-NetFirewallRule -DisplayName "Fis Okuyucu"
+```
 
 ### Komut satırı — fiş okuma
 

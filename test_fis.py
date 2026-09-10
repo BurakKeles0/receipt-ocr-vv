@@ -483,8 +483,60 @@ def test_arayuz():
             sunucu.server_close()
 
 
+def test_erisim():
+    baslik("8) Ağ erişimi ve parola koruması")
+    import arayuz
+    asil_parola = arayuz.PAROLA
+    sunucu = None
+    try:
+        arayuz.API_ANAHTARI = "sk-test"
+        sunucu = ThreadingHTTPServer(("127.0.0.1", 0), arayuz.Sunucu)
+        threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+        kok = f"http://127.0.0.1:{sunucu.server_address[1]}"
+
+        def iste(parola=None, yol_="/"):
+            istek = urllib.request.Request(kok + yol_)
+            if parola is not None:
+                cerez = base64.b64encode(f":{parola}".encode()).decode()
+                istek.add_header("Authorization", "Basic " + cerez)
+            try:
+                with urllib.request.urlopen(istek, timeout=10) as c:
+                    return c.status, dict(c.headers)
+            except urllib.error.HTTPError as h:
+                return h.code, dict(h.headers)
+
+        arayuz.PAROLA = ""
+        kontrol("parola tanımsızken erişim serbest", iste()[0] == 200, iste()[0])
+
+        arayuz.PAROLA = "gizli123"
+        kod, basliklar = iste()
+        kontrol("parola varken parolasız istek 401", kod == 401, kod)
+        kontrol("tarayıcıya parola sorduruluyor",
+                "Basic" in basliklar.get("WWW-Authenticate", ""),
+                basliklar.get("WWW-Authenticate"))
+        kontrol("yanlış parola reddedildi", iste("yanlis")[0] == 401)
+        kontrol("doğru parola kabul edildi", iste("gizli123")[0] == 200)
+
+        # API uçları da korunmalı: sayfayı atlayıp doğrudan istek atılabilir.
+        istek = urllib.request.Request(kok + "/api/fis", data=b'{"gorseller":[]}',
+                                       headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(istek, timeout=10)
+            kontrol("parolasız POST reddedildi", False, "geçti")
+        except urllib.error.HTTPError as h:
+            kontrol("parolasız POST reddedildi", h.code == 401, h.code)
+
+        ip = arayuz.lan_adresi()
+        kontrol("ağ adresi bulunabiliyor", ip is None or ip.count(".") == 3, ip)
+    finally:
+        arayuz.PAROLA = asil_parola
+        if sunucu:
+            sunucu.shutdown()
+            sunucu.server_close()
+
+
 def test_istemler():
-    baslik("8) İstem dosyaları")
+    baslik("9) İstem dosyaları")
     sistem = (KLASOR / "fis_sistem_istemi.txt").read_text(encoding="utf-8")
     kullanici = (KLASOR / "fis_kullanici_istemi.txt").read_text(encoding="utf-8")
     kontrol("sistem istemi çok-fiş anlatıyor", "BELGELERİ AYIRMA" in sistem)
@@ -538,6 +590,7 @@ def main():
     test_istek()
     test_exif()
     test_arayuz()
+    test_erisim()
     test_istemler()
 
     print(f"\n{'=' * 50}")
