@@ -628,6 +628,30 @@ def test_karma_bolme():
             any("779.92" in u and "427.42" in u for u in s["_gorunum"][0]["warnings"]),
             s["_gorunum"][0]["warnings"])
 
+    # --- Bölme çökerse BELGE cezalandırılmamalı (gerileme testi) ---
+    # Tek oranlı, aritmetiği tutan bir belge, model kötü bir kırılım verdi diye
+    # eskiden aldığı kodu kaybetmemeli. Gerçek vaka: %10'luk 14.826,00 TL'lik
+    # e-arşiv fişi, model indirimleri düşmeden kırılım verince kodsuz kalıyordu.
+    earsiv = {"sira": 1, "saglayici": "GÜRMEN GİYİM", "tarih": "02/07/2026",
+              "toplam_tutar": 14826.00, "kdv_tutari": 1347.82, "kdv_orani": 10,
+              "karma_kdv": False, "kategori": "personel_kiyafet", "guven": "yuksek"}
+    bozuk_kirilim = [
+        {"oran": 10, "tutar": 19180.00, "kdv_tutari": 1743.64, "kategori": "personel_kiyafet"},
+        {"oran": 20, "tutar": 2000.00,  "kdv_tutari": 333.33,  "kategori": "magaza_malzeme"}]
+    k = _kayitlar({**earsiv, "kdv_kirilimi": bozuk_kirilim})["_gorunum"]
+    kontrol("bölme çökse de tek oranlı belge kodunu korur",
+            len(k) == 1 and k[0]["expenseCode"] == "P.001.0013.10",
+            (len(k), k[0]["expenseCode"]))
+    kontrol("kodu korunan belgenin güveni düşürülür", k[0]["confidence"] == "dusuk",
+            k[0]["confidence"])
+    kontrol("çelişki uyarı olarak görünüyor", k[0]["warnings"], k[0]["warnings"])
+    # Gerçekten karma olan belge yine korunuyor: kod verilmiyor.
+    gercek_karma = _kayitlar({**earsiv, "karma_kdv": True, "kdv_orani": None,
+                              "kdv_kirilimi": bozuk_kirilim})["_gorunum"]
+    kontrol("gerçekten karma belge bölme çökünce yine kodsuz",
+            gercek_karma[0]["expenseCode"] == ayarlar.KOD_YOK_ISARETI,
+            gercek_karma[0]["expenseCode"])
+
     # --- Kapı 2: tutarlar tutuyor ama oran dağılımı yanlış ---
     yanlis = {**MIGROS, "kdv_kirilimi": [
         {"oran": 1, "tutar": 220.85, "kdv_tutari": 2.19, "kategori": "yemek_icecek"},

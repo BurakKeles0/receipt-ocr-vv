@@ -270,16 +270,27 @@ def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
         parcalar, fis.get("toplam_tutar"), fis.get("kdv_tutari"))
 
     if not gecerli:
-        # Kapı 1 veya 2 çöktü: para uydurulmuş olabilir. Bölmeyi iptal edip tek
-        # "Uyarı" kaydına dönüyoruz — çift kayıt riskine karşı asıl koruma bu.
+        # Kapı 1 veya 2 çöktü: kırılıma güvenilmiyor, bölme yapılmıyor.
+        #
+        # Ama kırılımı çöpe atmak, BELGEYİ cezalandırmak demek değil. Belge
+        # kendi başına tek oranlı ve aritmetiği tutuyorsa eskiden kodlanıyordu;
+        # kodlanmaya devam etmeli. Bu yüzden bölmeden ÖNCEKİ davranışa dönüp
+        # kararı mevcut mantığa bırakıyoruz: karma bir belgeyse zaten "Uyarı"
+        # dönecek, tek oranlı ve tutarlıysa kodunu alacak.
+        #
+        # (ÖLÇÜLDÜ: burada "Uyarı" dayatınca, %10'luk tek oranlı 14.826,00 TL'lik
+        #  bir e-arşiv fişi -- model indirimleri düşmeden kırılım verdiği için --
+        #  eskiden aldığı P.001.0013.10 kodunu kaybediyordu.)
         havuz = fis_havuzu(fis, kat, tip)
-        havuz["kod"] = ayarlar.KOD_YOK_ISARETI
-        havuz["aciklama"] = _aciklama_uret(sebep, fis.get("kdv_orani"),
-                                           fis.get("toplam_tutar"), gelen)
-        havuz["oran"] = None
         havuz["uyarilar"] = uyarilar + dogrulama_uyarilari + havuz["uyarilar"]
         havuz["uyari_var"] = True
-        havuz["guven"] = "dusuk"
+        if havuz["kod"] == ayarlar.KOD_YOK_ISARETI:
+            havuz["aciklama"] = _aciklama_uret(sebep, fis.get("kdv_orani"),
+                                               fis.get("toplam_tutar"), gelen)
+        else:
+            # Kod atandı ama model çelişkili bir kırılım verdi: güveni düşürüyoruz
+            # ki insan gözü bu kayda ayrıca baksın.
+            havuz["guven"] = "dusuk"
         return [havuz]
 
     havuzlar = []
