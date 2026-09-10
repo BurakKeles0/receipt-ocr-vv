@@ -58,12 +58,28 @@ ALAN KURALLARI (her belge için ayrı ayrı uygulanır)
 KDV KIRILIMI — her belgede zorunlu (kdv_kirilimi)
 Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
 
-1) ÖNCE belgenin altında oran bazlı bir döküm tablosu ara. Şuna benzer:
-       KDV      KDV TUTARI    KDV'Lİ TOPLAM
+1) ÖNCE belgenin altında oran bazlı bir döküm tablosu ara. VARSA OLDUĞU GİBİ
+   KULLAN, kalemleri toplayıp düzeltmeye çalışma. Bu tablo en güvenilir
+   kaynaktır.  ->  kirilim_kaynagi = "tablo"
+
+   DİKKAT — SÜTUN SIRASI BELGEDEN BELGEYE DEĞİŞİR. Sütunu yerine göre değil
+   BAŞLIĞINA göre oku. İki yaygın düzen:
+
+       KDV      KDV TUTARI    KDV'Lİ TOPLAM        <- önce KDV, sonra toplam
        %1          2,19          220,85
        %20        40,91          268,19
-   VARSA OLDUĞU GİBİ KULLAN, kalemleri toplayıp düzeltmeye çalışma.
-   Bu tablo en güvenilir kaynaktır.  ->  kirilim_kaynagi = "tablo"
+
+       KDV Oranı   KDV Dahil Tutar     KDV        <- önce toplam, sonra KDV
+       %10            749,99          68,18
+       %20              8,00           1,33
+
+   tutar      = "KDV Dahil Tutar" / "KDV'Lİ TOPLAM" sütunu — KDV DAHİLDİR,
+                yani satırdaki BÜYÜK sayıdır. Toplamdan KDV'yi ÇIKARMA.
+   kdv_tutari = "KDV" / "KDV TUTARI" sütunu — satırdaki KÜÇÜK sayıdır.
+
+   Her satırda tutar > kdv_tutari olmalı. Tersini yazdıysan sütunları
+   karıştırmışsındır. Ayrıca tutarların TOPLAMI belgenin TOPLAM satırına
+   eşit olmalı (yukarıdaki ikinci örnekte 749,99 + 8,00 = 757,99).
 
 2) Tablo YOKSA her kalemin yanındaki oranı kullan ve orana göre topla.
    ->  kirilim_kaynagi = "kalemler"  ve  kalemler dizisini de doldur.

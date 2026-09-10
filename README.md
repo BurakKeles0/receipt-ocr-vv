@@ -301,11 +301,25 @@ güvenilir kaynak); yoksa kalem satırlarındaki oranlara göre Python toplar.
 | Kapı | Kontrol | Çökerse |
 |---|---|---|
 | 1 — Para bütünlüğü | Σ parça tutarı == belge toplamı | Bölme iptal, tek "Uyarı" |
-| 2 — KDV bütünlüğü | Σ parça KDV'si == belge TOPKDV'si | Bölme iptal |
+| 2 — KDV bütünlüğü | Σ parça KDV'si == belge TOPKDV'si | Bölme iptal (istisna aşağıda) |
 | 3 — Parça bazlı | parça KDV'si oranına uyuyor mu | Bölme korunur, o parça "Uyarı" |
 
 Kapı 2 asıl korumadır: model tutarları toplama uyacak şekilde uydursa bile aynı
 anda TOPKDV denklemini de tutturmak zorunda kalır. İki bağımsız denklem.
+
+**Kapı 2'nin istisnası.** Kırılımın her satırı kendi oranıyla tutarlıysa (KDV'si
+belgeden okunmuş, türetilmemiş) ve Σ tutar belgenin toplamını tutturuyorsa,
+kırılım kendi içinde çapraz doğrulanmış demektir. Böyle bir durumda TOPKDV ile
+uyuşmazlık, kırılımın değil TOPKDV'nin yanlış okunduğuna işaret eder; bölme
+korunur ve uyarı yazılır. Ölçüldü: KOTON fişinde kırılım (%10 → 749,99/68,18 ve
+%20 → 8,00/1,33) kusursuzken model belge TOPKDV'sini 68,18 okuyordu ve Kapı 2
+mükemmel bir bölmeyi iptal ediyordu.
+
+**Döküm tablosunun sütun sırası sabit değil.** İki yaygın düzen var:
+`KDV | KDV TUTARI | KDV'Lİ TOPLAM` ve `KDV Oranı | KDV Dahil Tutar | KDV`.
+İstem sütunları başlığa göre okumayı söylüyor ve `tutar`ın her zaman KDV DAHİL
+(büyük) sayı olduğunu vurguluyor. Kod tarafında da bir emniyet var: bir satırda
+KDV tutardan büyük çıkarsa ikisi yer değiştiriliyor.
 
 **Gerçek fişlerle ölçüm** (gpt-4o):
 

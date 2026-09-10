@@ -459,14 +459,19 @@ def test_arayuz():
                 "BELGELERİ AYIRMA" in fis_iste({"gorseller": [minik]}))
 
         # Görsel detayı artık ayarlanabilir değil: tek kaynak GORSEL_DETAYI.
-        # İstemci ne gönderirse göndersin sabit değer gitmeli.
+        # İstemci ne gönderirse göndersin o sabit değer gitmeli. Değerin
+        # KENDİSİNİ sabitlemiyoruz; ayarı değiştirmek testi kırmasın.
         fis_iste({"gorseller": [minik]})
-        kontrol("detay sabit auto gidiyor",
-                cagrilar[-1].get("_detay") == gpt_gorsel.GORSEL_DETAYI == "auto",
-                cagrilar[-1].get("_detay"))
+        kontrol("detay ayardaki sabit değerle gidiyor",
+                cagrilar[-1].get("_detay") == gpt_gorsel.GORSEL_DETAYI,
+                (cagrilar[-1].get("_detay"), gpt_gorsel.GORSEL_DETAYI))
         fis_iste({"gorseller": [minik], "detay": "low"})
-        kontrol("istemci low dese bile yok sayılıyor",
-                cagrilar[-1].get("_detay") == "auto", cagrilar[-1].get("_detay"))
+        kontrol("istemci detay göndermeye çalışsa da yok sayılıyor",
+                cagrilar[-1].get("_detay") == gpt_gorsel.GORSEL_DETAYI,
+                cagrilar[-1].get("_detay"))
+        kontrol("GORSEL_DETAYI geçerli bir değer (yazım hatası koruması)",
+                gpt_gorsel.GORSEL_DETAYI in ("auto", "low", "high"),
+                gpt_gorsel.GORSEL_DETAYI)
 
         istek = urllib.request.Request(
             kok + "/api/fis", data=json.dumps({"gorseller": []}).encode(),
@@ -615,6 +620,22 @@ def test_karma_bolme():
             [x["category"] for x in k])
     kontrol("ŞOK'ta iki parça da kod aldı", s["_ozet"]["kod_atanan"] == 2)
 
+    # --- Sütunlar ters okunmuşsa düzeltiliyor mu? ---
+    # KOTON fişinin tablosu "KDV Oranı | KDV Dahil Tutar | KDV" sırasında;
+    # istemdeki örnek ise tersi. Model sütunları karıştırırsa KDV tutardan
+    # büyük çıkar — bunu yakalayıp yer değiştiriyoruz.
+    ters = {**MIGROS, "toplam_tutar": 757.99, "kdv_tutari": 69.51,
+            "kdv_kirilimi": [
+                {"oran": 10, "tutar": 68.18, "kdv_tutari": 749.99, "kategori": "personel_kiyafet"},
+                {"oran": 20, "tutar": 1.33,  "kdv_tutari": 8.00,   "kategori": "magaza_malzeme"}]}
+    k = _kayitlar(ters)["_gorunum"]
+    kontrol("ters sütunlar düzeltilip bölme yapıldı", len(k) == 2, len(k))
+    kontrol("tutarlar doğru yere oturdu",
+            [x["totalAmount"] for x in k] == [749.99, 8.00],
+            [x["totalAmount"] for x in k])
+    kontrol("düzeltme uyarı olarak yazılıyor",
+            any("ters okunmuş" in u for u in k[0]["warnings"]), k[0]["warnings"])
+
     # --- Kapı 1: indirim satırları atlanırsa ---
     eksik = {**SOK, "kalemler": [x for x in SOK_KALEMLER if x["tutar"] > 0]}
     s = _kayitlar(eksik)
@@ -658,6 +679,37 @@ def test_karma_bolme():
         {"oran": 1, "tutar": 268.19, "kdv_tutari": 2.65, "kategori": "yemek_icecek"}]}
     kontrol("KDV toplamı tutmayınca bölme iptal (Kapı 2)",
             len(_kayitlar(yanlis)["_gorunum"]) == 1)
+
+    # --- Kendi içinde tutarlı kırılım, yanlış TOPKDV yüzünden ölmemeli ---
+    # Gerçek vaka (KOTON): kırılım %10->749,99/68,18 ve %20->8,00/1,33 ile
+    # kusursuzdu (Σ=757,99 ✓, Σ KDV=69,51 ✓) ama model belge TOPKDV'sini 68,18
+    # okumuştu. Kapı 2 bu yüzden mükemmel bir kırılımı iptal ediyordu.
+    koton = {**MIGROS, "toplam_tutar": 757.99, "kdv_tutari": 68.18,
+             "kdv_kirilimi": [
+                 {"oran": 10, "tutar": 749.99, "kdv_tutari": 68.18, "kategori": "personel_kiyafet"},
+                 {"oran": 20, "tutar": 8.00,   "kdv_tutari": 1.33,  "kategori": "magaza_malzeme"}]}
+    k = _kayitlar(koton)["_gorunum"]
+    kontrol("tutarlı kırılım yanlış TOPKDV'ye rağmen korunuyor", len(k) == 2, len(k))
+    kontrol("iki parça da kod aldı",
+            all(x["expenseCode"] != ayarlar.KOD_YOK_ISARETI for x in k),
+            [x["expenseCode"] for x in k])
+    kontrol("TOPKDV şüphesi uyarı olarak yazılıyor",
+            any("TOPKDV" in u for u in k[0]["warnings"]), k[0]["warnings"])
+
+    # Ama parçalar kendi içinde tutarsızsa Kapı 2 yine öldürmeli.
+    tutarsiz = {**koton, "kdv_kirilimi": [
+        {"oran": 10, "tutar": 749.99, "kdv_tutari": 30.00, "kategori": "personel_kiyafet"},
+        {"oran": 20, "tutar": 8.00,   "kdv_tutari": 5.00,  "kategori": "magaza_malzeme"}]}
+    kontrol("kendi içinde tutarsız kırılımda Kapı 2 hâlâ öldürüyor",
+            len(_kayitlar(tutarsiz)["_gorunum"]) == 1)
+
+    # Kapı 2 çökünce mesajdaki sayılar KDV sayıları olmalı, belge toplamı değil.
+    # (Eskiden her iki kapıda da belge toplamı yazılıyordu; Kapı 2 çökmesinde
+    #  "757.99 olmalıyken 757.99 çıktı" gibi anlamsız bir mesaj üretiyordu.)
+    aciklama = _kayitlar(tutarsiz)["_gorunum"][0]["expenseDescription"]
+    kontrol("Kapı 2 mesajı KDV sayılarını gösteriyor",
+            "68.18" in aciklama and "35.0" in aciklama and "757.99" not in aciklama,
+            aciklama)
 
     # --- Kapı 3: bir parçanın KDV'si oranıyla uyumsuz -> bölme KORUNUR ---
     # Belge TOPKDV'si parçaların toplamıyla uyumlu (35.00+44.70) ki Kapı 2

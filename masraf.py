@@ -135,9 +135,21 @@ def kirilim_al(fis):
                 if ek_kdv is not None:
                     onceki["kdv"] = round((onceki["kdv"] or 0) + ek_kdv, 2)
                 continue
+            kdv = metin.parse_amount(satir.get("kdv_tutari"))
+            # Sütunlar ters okunmuş olabilir: bazı fişlerde tablo
+            # "KDV | KDV TUTARI | KDV'Lİ TOPLAM", bazılarında
+            # "KDV Oranı | KDV Dahil Tutar | KDV" sırasında. tutar KDV DAHİL
+            # olduğu için her zaman KDV'den büyüktür; değilse ikisi yer
+            # değiştirmiş demektir. (ÖLÇÜLDÜ: KOTON fişinde model bu iki sütunu
+            # karıştırıp KDV hariç tutarı yazıyordu.)
+            if kdv is not None and tutar is not None and kdv > tutar:
+                uyarilar.append(
+                    f"%{oran} satırında KDV ({kdv}) tutardan ({tutar}) büyük; "
+                    f"sütunlar ters okunmuş, yer değiştirildi.")
+                tutar, kdv = kdv, tutar
             gruplar[oran] = {
                 "oran": oran, "toplam": round(tutar, 2),
-                "kdv": metin.parse_amount(satir.get("kdv_tutari")),
+                "kdv": kdv,
                 "kategori": satir.get("kategori"),
                 "gerekce": satir.get("gerekce"),
             }
@@ -188,39 +200,70 @@ def kirilim_al(fis):
     return parcalar, uyarilar, (kaynak or "tablo")
 
 
+def _parca_kendi_icinde_tutarli(parca):
+    """Parçanın KDV'si kendi oranına uyuyor mu? Türetilmişse anlamsız (False)."""
+    if parca.get("turetildi") or parca.get("kdv") is None or not parca.get("toplam"):
+        return False
+    beklenen = round(parca["toplam"] * parca["oran"] / (100 + parca["oran"]), 2)
+    tolerans = max(ayarlar.KDV_TOLERANS_TL, ayarlar.KDV_TOLERANS_ORAN * beklenen)
+    return abs(beklenen - parca["kdv"]) <= tolerans
+
+
 def kirilim_dogrula(parcalar, belge_toplam, belge_kdv):
-    """İki bağımsız denklem. (gecerli, uyarilar, sebep, gelen_toplam) döner.
+    """İki bağımsız denklem. (gecerli, uyarilar, sebep, beklenen, gelen) döner.
 
     Kapı 1 — para bütünlüğü : Σ parça tutarı == belge toplamı
     Kapı 2 — KDV bütünlüğü  : Σ parça KDV'si == belge TOPKDV'si
 
     İkisini birden tutturmak için model tesadüfen doğru olmak zorunda; tek
     denklem olsaydı tutarları toplama uyacak şekilde uydurabilirdi.
+
+    Kapı 2'nin bir istisnası var: kırılımın HER satırı kendi oranıyla tutarlıysa
+    (KDV'si belgeden okunmuş, türetilmemiş) ve Σ tutar belgenin toplamını
+    tutturuyorsa, kırılım kendi içinde çapraz doğrulanmış demektir. Böyle bir
+    durumda TOPKDV ile uyuşmazlık, TOPKDV'nin yanlış okunduğuna işaret eder —
+    kırılımı öldürmek yerine uyarıyoruz.
+    (ÖLÇÜLDÜ: KOTON fişinde kırılım %10->749,99/68,18 ve %20->8,00/1,33 ile
+     kusursuzdu, toplamları 757,99 ve 69,51 tutuyordu; ama model belge TOPKDV'sini
+     68,18 okuduğu için bölme iptal ediliyordu.)
     """
     uyarilar = []
     toplam = round(sum(p["toplam"] for p in parcalar), 2)
 
     if any(p["toplam"] < 0 for p in parcalar):
-        return False, ["Bir parçanın tutarı eksi çıktı; bölme yapılmadı."], "bolme_tutmadi", toplam
+        return (False, ["Bir parçanın tutarı eksi çıktı; bölme yapılmadı."],
+                "bolme_tutmadi", belge_toplam, toplam)
 
+    toplam_tutuyor = False
     if belge_toplam is not None:
         if abs(toplam - belge_toplam) > ayarlar.BOLME_TOPLAM_TOLERANS_TL:
             return (False,
                     [f"Parçaların toplamı {toplam} TL, belgenin toplamı {belge_toplam} TL. "
                      f"Bölme yapılmadı."],
-                    "bolme_tutmadi", toplam)
+                    "bolme_tutmadi", belge_toplam, toplam)
+        toplam_tutuyor = True
     else:
         uyarilar.append("Belgenin genel toplamı okunamadı; bölme doğrulanamadı.")
 
     if belge_kdv is not None:
         kdv_toplam = round(sum(p["kdv"] or 0 for p in parcalar), 2)
         if abs(kdv_toplam - belge_kdv) > ayarlar.BOLME_KDV_TOLERANS_TL:
-            return (False,
-                    [f"Parçaların KDV toplamı {kdv_toplam} TL, belgenin TOPKDV'si "
-                     f"{belge_kdv} TL. Bölme yapılmadı."],
-                    "bolme_tutmadi", toplam)
+            kendi_icinde_saglam = (toplam_tutuyor and len(parcalar) > 1
+                                   and all(_parca_kendi_icinde_tutarli(p) for p in parcalar))
+            if kendi_icinde_saglam:
+                # Kırılım kendi içinde çapraz doğrulanmış ve belgenin toplamını
+                # tutturuyor; şüphe TOPKDV'nin üzerinde. Bölmeyi öldürmüyoruz.
+                uyarilar.append(
+                    f"Parçaların KDV toplamı {kdv_toplam} TL ama belgenin TOPKDV'si "
+                    f"{belge_kdv} TL okunmuş. Kırılım kendi içinde tutarlı olduğu için "
+                    f"ona güvenildi; TOPKDV yanlış okunmuş olabilir.")
+            else:
+                return (False,
+                        [f"Parçaların KDV toplamı {kdv_toplam} TL, belgenin TOPKDV'si "
+                         f"{belge_kdv} TL. Bölme yapılmadı."],
+                        "bolme_tutmadi", belge_kdv, kdv_toplam)
 
-    return True, uyarilar, None, toplam
+    return True, uyarilar, None, belge_toplam, toplam
 
 
 def _parca_fisi(fis, parca, parca_no, parca_sayisi):
@@ -266,7 +309,7 @@ def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
         havuz["uyari_var"] = bool(havuz["uyarilar"])
         return [havuz]
 
-    gecerli, dogrulama_uyarilari, sebep, gelen = kirilim_dogrula(
+    gecerli, dogrulama_uyarilari, sebep, beklenen, gelen = kirilim_dogrula(
         parcalar, fis.get("toplam_tutar"), fis.get("kdv_tutari"))
 
     if not gecerli:
@@ -285,8 +328,11 @@ def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
         havuz["uyarilar"] = uyarilar + dogrulama_uyarilari + havuz["uyarilar"]
         havuz["uyari_var"] = True
         if havuz["kod"] == ayarlar.KOD_YOK_ISARETI:
+            # beklenen/gelen HANGİ kapının çöktüğüne göre geliyor; belge
+            # toplamını sabit yazarsak Kapı 2 çökmesinde "757.99 olmalıyken
+            # 757.99 çıktı" gibi anlamsız bir mesaj üretiyorduk.
             havuz["aciklama"] = _aciklama_uret(sebep, fis.get("kdv_orani"),
-                                               fis.get("toplam_tutar"), gelen)
+                                               beklenen, gelen)
         else:
             # Kod atandı ama model çelişkili bir kırılım verdi: güveni düşürüyoruz
             # ki insan gözü bu kayda ayrıca baksın.
