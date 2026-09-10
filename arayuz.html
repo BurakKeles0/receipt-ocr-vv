@@ -322,7 +322,10 @@ function fisYaz(fis, gorunum, sayac, sakla = true) {
   const kap = document.createElement("div");
   const ozet = document.createElement("div");
   ozet.className = "fis-ozet";
-  ozet.textContent = `${sayac.fis_sayisi} fiş bulundu · ${sayac.kod_atanan} tanesine masraf kodu atandı`;
+  // Belge ve kayıt sayısı farklı olabilir: karma KDV'li belge oranlarına
+  // bölünüp birden fazla kayıt üretiyor.
+  ozet.textContent = `${sayac.fis_sayisi} belge · ${sayac.kayit_sayisi} kayıt · `
+                   + `${sayac.kod_atanan} kayda masraf kodu atandı`;
   kap.append(ozet);
 
   for (const u of sayac.uyarilar || []) {
@@ -339,7 +342,8 @@ function fisYaz(fis, gorunum, sayac, sakla = true) {
 
     const bas = document.createElement("div");
     bas.className = "fis-bas";
-    bas.textContent = `${f.index}. ${f.supplier || "(unvan okunamadı)"}`;
+    const no = (f.partCount || 1) > 1 ? `${f.index}.${f.part}` : `${f.index}.`;
+    bas.textContent = `${no} ${f.supplier || "(unvan okunamadı)"}`;
     const yer = document.createElement("span");
     yer.className = "fis-yer";
     yer.textContent = `${f.position || "-"} · güven: ${f.confidence}`;

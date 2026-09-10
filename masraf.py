@@ -20,7 +20,8 @@ import metin
 # diye görünüm, yapılandırılabilir çıktıdan ayrı tutuluyor. Buradaki uyarılar
 # LİSTE hâlinde: kartların altında tek tek gösteriliyorlar.
 GORUNUM_ALANLARI = [
-    ("index", "sira"), ("position", "konum"), ("supplier", "saglayici"),
+    ("index", "sira"), ("part", "parca"), ("partCount", "parca_sayisi"),
+    ("position", "konum"), ("supplier", "saglayici"),
     ("expenseCode", "kod"), ("expenseDescription", "aciklama"),
     ("date", "tarih"), ("totalAmount", "toplam"), ("vatAmount", "kdv"),
     ("vatRate", "oran"), ("category", "kategori"), ("confidence", "guven"),
@@ -49,7 +50,252 @@ def cikti_olustur(havuz, alanlar=None):
     return {dis_ad: havuz[ic_ad] for dis_ad, ic_ad in alanlar}
 
 
-def fis_havuzu(fis, kat=None, tip=None):
+# ---------------------------------------------------------------------------
+# Karma KDV: belgeyi oranlara bölme
+# ---------------------------------------------------------------------------
+#
+# Yönetici kural: karma_kdv TAVSİYEDİR, kdv_kirilimi GERÇEKTİR, aritmetik
+# HAKEMDİR. Model "karma değil" deyip iki kırılım verirse bölünür; "karma" deyip
+# tek kırılım verirse bölünmez. Her iki durumda uyarı yazılır.
+
+def _oran_normalize(deger):
+    """'%18' / '18' / 18.0 -> 18. Çözülemezse None."""
+    if deger is None:
+        return None
+    if isinstance(deger, bool):          # True/False sayı sayılmasın
+        return None
+    sayi = metin.parse_amount(deger)
+    if sayi is None:
+        return None
+    return int(round(sayi))
+
+
+def _kalemlerden_grupla(kalemler):
+    """Kalem satırlarını KDV oranına göre toplar. (parcalar, uyarilar) döner.
+
+    Tutarları PYTHON topluyor, modelin verdiği grup toplamı kullanılmıyor:
+    10 sayıyı toplamak Python'un işi, modelin değil. İndirim satırları eksi
+    tutarla geldiği için doğal olarak düşülüyor (ŞOK fişinde ölçüldü:
+    indirimler sayılmazsa toplam 427,42 yerine 779,42 çıkıyor).
+    """
+    gruplar, uyarilar, atlanan = {}, [], 0
+    for kalem in kalemler or []:
+        if not isinstance(kalem, dict):
+            atlanan += 1
+            continue
+        oran = _oran_normalize(kalem.get("oran"))
+        tutar = metin.parse_amount(kalem.get("tutar"))
+        if oran is None or tutar is None:
+            atlanan += 1
+            continue
+        g = gruplar.setdefault(oran, {"oran": oran, "toplam": 0.0, "kategori": None,
+                                      "gerekce": None, "kdv": None})
+        g["toplam"] += tutar
+        if not g["kategori"] and kalem.get("kategori"):
+            g["kategori"] = kalem["kategori"]
+    if atlanan:
+        uyarilar.append(f"{atlanan} kalem satırı okunamadı (oran veya tutar eksik).")
+    for g in gruplar.values():
+        g["toplam"] = round(g["toplam"], 2)
+    return [gruplar[o] for o in sorted(gruplar)], uyarilar
+
+
+def kirilim_al(fis):
+    """Belgeyi KDV oranı parçalarına ayırır. (parcalar, uyarilar, kaynak) döner.
+
+    kaynak: "tablo" | "kalemler" | "tek"
+    Parça: {"oran", "toplam", "kdv"|None, "kategori"|None, "gerekce"|None,
+            "turetildi": bool}
+    """
+    uyarilar = []
+    ham = fis.get("kdv_kirilimi")
+    kalemler = fis.get("kalemler")
+    kaynak = (fis.get("kirilim_kaynagi") or "").strip().lower()
+
+    parcalar = []
+    if isinstance(ham, list) and ham:
+        gruplar = {}
+        for satir in ham:
+            if not isinstance(satir, dict):
+                continue
+            oran = _oran_normalize(satir.get("oran"))
+            tutar = metin.parse_amount(satir.get("tutar"))
+            if oran is None or tutar is None:
+                uyarilar.append("Kırılım satırında oran veya tutar okunamadı, atlandı.")
+                continue
+            if oran in gruplar:
+                # Aynı oran iki kez yazılmışsa birleştiriyoruz; ayrı kayıt
+                # üretmek aynı kodu iki kez yazmak olurdu. KDV'leri de toplamak
+                # şart: yalnızca tutarı toplarsak Σ KDV eksik kalır ve Kapı 2
+                # haksız yere çöküp bölmeyi iptal eder.
+                uyarilar.append(f"%{oran} kırılımda iki kez geçiyor, birleştirildi.")
+                onceki = gruplar[oran]
+                onceki["toplam"] = round(onceki["toplam"] + tutar, 2)
+                ek_kdv = metin.parse_amount(satir.get("kdv_tutari"))
+                if ek_kdv is not None:
+                    onceki["kdv"] = round((onceki["kdv"] or 0) + ek_kdv, 2)
+                continue
+            gruplar[oran] = {
+                "oran": oran, "toplam": round(tutar, 2),
+                "kdv": metin.parse_amount(satir.get("kdv_tutari")),
+                "kategori": satir.get("kategori"),
+                "gerekce": satir.get("gerekce"),
+            }
+        parcalar = [gruplar[o] for o in sorted(gruplar)]
+
+    if parcalar and kaynak == "kalemler" and kalemler:
+        # Model "kalemlerden türettim" diyorsa toplamı biz yeniden hesaplarız.
+        yeniden, ek = _kalemlerden_grupla(kalemler)
+        if yeniden:
+            eski = {p["oran"]: p for p in parcalar}
+            for p in yeniden:                       # oran + kategori modelden, tutar bizden
+                onceki = eski.get(p["oran"])
+                if onceki:
+                    p["kdv"] = onceki.get("kdv")
+                    p["kategori"] = p["kategori"] or onceki.get("kategori")
+                    p["gerekce"] = onceki.get("gerekce")
+            parcalar, uyarilar = yeniden, uyarilar + ek
+
+    elif parcalar and kalemler:
+        # Tablo yolu: kalemleri yalnızca ÇAPRAZ KONTROL olarak kullanıyoruz.
+        # Basılı döküm tablosu kalem toplamından üstündür (Migros'ta kalem
+        # toplamı 4,00 TL saptı, tablo doğruydu).
+        capraz, _ = _kalemlerden_grupla(kalemler)
+        if capraz:
+            a = round(sum(p["toplam"] for p in parcalar), 2)
+            b = round(sum(p["toplam"] for p in capraz), 2)
+            if abs(a - b) > ayarlar.BOLME_TOPLAM_TOLERANS_TL:
+                uyarilar.append(
+                    f"Kırılım tablosu {a} TL diyor, kalemlerin toplamı {b} TL. "
+                    f"Tabloya güvenildi.")
+        kaynak = "tablo"
+
+    if not parcalar and kalemler:
+        parcalar, ek = _kalemlerden_grupla(kalemler)
+        uyarilar += ek
+        kaynak = "kalemler"
+
+    if not parcalar:
+        # Kırılım yok: bugünkü tek parçalı davranış. karma_kdv True ise oran
+        # zaten None gelir ve fis_havuzu eskisi gibi "Uyarı" üretir.
+        return [], uyarilar, "tek"
+
+    for p in parcalar:
+        p.setdefault("turetildi", False)
+        if p.get("kdv") is None and p["oran"] is not None and p["toplam"]:
+            p["kdv"] = round(p["toplam"] * p["oran"] / (100 + p["oran"]), 2)
+            p["turetildi"] = True
+    return parcalar, uyarilar, (kaynak or "tablo")
+
+
+def kirilim_dogrula(parcalar, belge_toplam, belge_kdv):
+    """İki bağımsız denklem. (gecerli, uyarilar, sebep, gelen_toplam) döner.
+
+    Kapı 1 — para bütünlüğü : Σ parça tutarı == belge toplamı
+    Kapı 2 — KDV bütünlüğü  : Σ parça KDV'si == belge TOPKDV'si
+
+    İkisini birden tutturmak için model tesadüfen doğru olmak zorunda; tek
+    denklem olsaydı tutarları toplama uyacak şekilde uydurabilirdi.
+    """
+    uyarilar = []
+    toplam = round(sum(p["toplam"] for p in parcalar), 2)
+
+    if any(p["toplam"] < 0 for p in parcalar):
+        return False, ["Bir parçanın tutarı eksi çıktı; bölme yapılmadı."], "bolme_tutmadi", toplam
+
+    if belge_toplam is not None:
+        if abs(toplam - belge_toplam) > ayarlar.BOLME_TOPLAM_TOLERANS_TL:
+            return (False,
+                    [f"Parçaların toplamı {toplam} TL, belgenin toplamı {belge_toplam} TL. "
+                     f"Bölme yapılmadı."],
+                    "bolme_tutmadi", toplam)
+    else:
+        uyarilar.append("Belgenin genel toplamı okunamadı; bölme doğrulanamadı.")
+
+    if belge_kdv is not None:
+        kdv_toplam = round(sum(p["kdv"] or 0 for p in parcalar), 2)
+        if abs(kdv_toplam - belge_kdv) > ayarlar.BOLME_KDV_TOLERANS_TL:
+            return (False,
+                    [f"Parçaların KDV toplamı {kdv_toplam} TL, belgenin TOPKDV'si "
+                     f"{belge_kdv} TL. Bölme yapılmadı."],
+                    "bolme_tutmadi", toplam)
+
+    return True, uyarilar, None, toplam
+
+
+def _parca_fisi(fis, parca, parca_no, parca_sayisi):
+    """Bir parçayı, fis_havuzu'nun anlayacağı SENTETİK TEK ORANLI fişe çevirir.
+
+    Böylece fis_havuzu'nun tamamı (oran listesi kontrolü, KDV aritmetiği,
+    katalog araması) parçalara bedavaya uygulanıyor ve tek oranlı fiş sadece
+    "N==1" durumu oluyor — ayrı bir eski davranış dalı yok.
+    """
+    return {**fis,
+            "toplam_tutar": parca["toplam"],
+            "kdv_tutari": parca["kdv"],
+            "kdv_orani": parca["oran"],
+            "karma_kdv": False,                  # parça artık tek oranlı
+            "kategori": parca.get("kategori") or fis.get("kategori"),
+            "gerekce": parca.get("gerekce") or fis.get("gerekce"),
+            "_parca": parca_no,
+            "_parca_sayisi": parca_sayisi,
+            "_belge_toplam": fis.get("toplam_tutar"),
+            "_belge_kdv": fis.get("kdv_tutari"),
+            "_kdv_turetildi": parca.get("turetildi", False)}
+
+
+def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
+    """Bir BELGEDEN bir veya daha fazla havuz üretir.
+
+    Tek oranlı belgede liste uzunluğu 1'dir ve sonuç bölme öncesiyle birebir
+    aynıdır (test: "altın eşitlik").
+    """
+    kat = kat if kat is not None else katalog.yukle()
+    fis = {**fis, "sira": belge_no if belge_no is not None else fis.get("sira")}
+
+    if not ayarlar.KARMA_KDV_BOLME:
+        return [fis_havuzu(fis, kat, tip)]
+
+    parcalar, uyarilar, _kaynak = kirilim_al(fis)
+
+    if len(parcalar) <= 1:
+        # Tek parça bölmeye değmez; belgeyi olduğu gibi işliyoruz ki tek oranlı
+        # fişlerin çıktısı bugünküyle birebir aynı kalsın.
+        havuz = fis_havuzu(fis, kat, tip)
+        havuz["uyarilar"] = uyarilar + havuz["uyarilar"]
+        havuz["uyari_var"] = bool(havuz["uyarilar"])
+        return [havuz]
+
+    gecerli, dogrulama_uyarilari, sebep, gelen = kirilim_dogrula(
+        parcalar, fis.get("toplam_tutar"), fis.get("kdv_tutari"))
+
+    if not gecerli:
+        # Kapı 1 veya 2 çöktü: para uydurulmuş olabilir. Bölmeyi iptal edip tek
+        # "Uyarı" kaydına dönüyoruz — çift kayıt riskine karşı asıl koruma bu.
+        havuz = fis_havuzu(fis, kat, tip)
+        havuz["kod"] = ayarlar.KOD_YOK_ISARETI
+        havuz["aciklama"] = _aciklama_uret(sebep, fis.get("kdv_orani"),
+                                           fis.get("toplam_tutar"), gelen)
+        havuz["oran"] = None
+        havuz["uyarilar"] = uyarilar + dogrulama_uyarilari + havuz["uyarilar"]
+        havuz["uyari_var"] = True
+        havuz["guven"] = "dusuk"
+        return [havuz]
+
+    havuzlar = []
+    for no, parca in enumerate(parcalar, 1):
+        # fallback=False: kullanıcı kararı — bir parçanın kategori+oranı
+        # katalogda yoksa 'diger_giderler'e düşmez, "Uyarı" alır.
+        havuz = fis_havuzu(_parca_fisi(fis, parca, no, len(parcalar)),
+                           kat, tip, fallback=False)
+        if no == 1:
+            havuz["uyarilar"] = uyarilar + dogrulama_uyarilari + havuz["uyarilar"]
+            havuz["uyari_var"] = bool(havuz["uyarilar"])
+        havuzlar.append(havuz)
+    return havuzlar
+
+
+def fis_havuzu(fis, kat=None, tip=None, fallback=True):
     """Tek bir fiş sözlüğünü DEĞER HAVUZUNA çevirir (sabit iç adlarla).
 
     Çıktının hangi alanları taşıyacağı burada değil cikti_olustur'da belirlenir;
@@ -113,20 +359,36 @@ def fis_havuzu(fis, kat=None, tip=None):
         satir = katalog.kod_bul(kat, tip, grup, alt, oran)
         if satir is None:
             mevcut = katalog.oranlar(kat, tip, grup, alt)
-            uyarilar.append(f"Katalogda {tip}.{grup}.{alt} için %{oran} yok "
-                            f"(mevcut: {mevcut or 'hiç'}). "
-                            f"'{ayarlar.FALLBACK_KATEGORI}' denendi.")
-            kategori, guven = ayarlar.FALLBACK_KATEGORI, "dusuk"
-            grup, alt = ayarlar.KATEGORI_GRUPLARI[kategori]
-            satir = katalog.kod_bul(kat, tip, grup, alt, oran)
-            if satir is None:
-                uyarilar.append(f"Genel gider kodu da %{oran} için yok. Kod atanamadı.")
+            if not fallback:
+                # Bölünmüş parçalarda fallback denenmiyor (kullanıcı kararı):
+                # bir parçanın yanlış kategoriye yazılması, belge genelinde
+                # olduğundan daha kolay gözden kaçar.
+                uyarilar.append(f"Katalogda {tip}.{grup}.{alt} için %{oran} yok "
+                                f"(mevcut: {mevcut or 'hiç'}). Kod atanamadı.")
+                guven = "dusuk"
                 sebep = "katalogda_yok"
+            else:
+                uyarilar.append(f"Katalogda {tip}.{grup}.{alt} için %{oran} yok "
+                                f"(mevcut: {mevcut or 'hiç'}). "
+                                f"'{ayarlar.FALLBACK_KATEGORI}' denendi.")
+                kategori, guven = ayarlar.FALLBACK_KATEGORI, "dusuk"
+                grup, alt = ayarlar.KATEGORI_GRUPLARI[kategori]
+                satir = katalog.kod_bul(kat, tip, grup, alt, oran)
+                if satir is None:
+                    uyarilar.append(f"Genel gider kodu da %{oran} için yok. Kod atanamadı.")
+                    sebep = "katalogda_yok"
 
     tarih = metin.parse_date(fis.get("tarih"))
 
     return {
         "sira": fis.get("sira"),
+        "parca": fis.get("_parca", 1),
+        "parca_sayisi": fis.get("_parca_sayisi", 1),
+        # Belge geneli: parçalarda TEKRAR EDER, toplanmamalı (bkz. ayarlar.py).
+        "belge_toplam": fis.get("_belge_toplam", fis.get("toplam_tutar")),
+        "belge_kdv": fis.get("_belge_kdv", fis.get("kdv_tutari")),
+        "kdv_turetildi": fis.get("_kdv_turetildi", False),
+        "gerekce": fis.get("gerekce"),
         "konum": fis.get("konum"),
         "saglayici": fis.get("saglayici"),
         # Kod atanamadığında null değil açık bir uyarı işareti dönüyoruz ki
@@ -164,25 +426,42 @@ def hepsini_isle(cevap, tip=None, alanlar=None):
     """
     fisler = cevap.get("fisler") or []
     kat = katalog.yukle()
-    havuzlar = [fis_havuzu(f, kat, tip) for f in fisler]
+
+    # Belge numarasını MODELDEN almıyoruz: kayıtlar artık belgelerle 1:1 değil
+    # ve bu numara kardeş kayıtları birleştiren anahtar. Model atlarsa ya da
+    # tekrarlarsa düz liste anlamsızlaşırdı.
+    genel_uyarilar = []
+    for i, f in enumerate(fisler, 1):
+        model_sira = f.get("sira")
+        if model_sira is not None and model_sira != i:
+            genel_uyarilar.append(
+                f"Model {i}. belgeye sira={model_sira} demiş; {i} olarak numaralandı.")
+
+    havuzlar = [h for i, f in enumerate(fisler, 1)
+                  for h in fis_havuzlari(f, kat, tip, belge_no=i)]
 
     bildirilen = cevap.get("fis_sayisi")
-    genel_uyarilar = []
     if bildirilen is not None and bildirilen != len(fisler):
         # Model kendi saydığı sayıyla listesini tutturamamışsa listeye güveniyoruz
-        # ama sessiz geçmiyoruz.
+        # ama sessiz geçmiyoruz. Bu sayı BELGE sayısıdır, kayıt sayısı değil.
         genel_uyarilar.append(
-            f"Model fis_sayisi={bildirilen} dedi ama listede {len(fisler)} kayıt var.")
+            f"Model fis_sayisi={bildirilen} dedi ama listede {len(fisler)} belge var.")
 
     # kod_atanan, çıktıda "kod" alanı olmasa bile doğru sayılsın diye havuzdan
     # hesaplanıyor; kullanıcı alanı listeden çıkarabiliyor.
     kod_alan = sum(1 for h in havuzlar if h["kod"] != ayarlar.KOD_YOK_ISARETI)
-    ozet = {"fis_sayisi": len(havuzlar), "kod_atanan": kod_alan,
-            "uyarilar": genel_uyarilar}
+    ozet = {"fis_sayisi": len(fisler), "kayit_sayisi": len(havuzlar),
+            "kod_atanan": kod_alan, "uyarilar": genel_uyarilar}
 
     ad = ayarlar.UST_DUZEY_ADLARI
+    eksik = [a for a in ("fis_sayisi", "kayit_sayisi", "kod_atanan", "uyarilar", "fisler")
+             if a not in ad]
+    if eksik:
+        raise KeyError(f"ayarlar.UST_DUZEY_ADLARI içinde eksik anahtar(lar): {eksik}")
+
     return {
         ad["fis_sayisi"]: ozet["fis_sayisi"],
+        ad["kayit_sayisi"]: ozet["kayit_sayisi"],
         ad["kod_atanan"]: ozet["kod_atanan"],
         ad["uyarilar"]: ozet["uyarilar"],
         ad["fisler"]: [cikti_olustur(h, alanlar) for h in havuzlar],

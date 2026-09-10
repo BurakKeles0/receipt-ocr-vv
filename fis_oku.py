@@ -104,14 +104,19 @@ def _ozet_yaz(ek):
     üst düzey anahtarları değiştirdiğinde bu özet bozulmasın diye.
     """
     ozet, gorunum = ek["ozet"], ek["gorunum"]
-    print(f"\n{ozet['fis_sayisi']} fiş bulundu, {ozet['kod_atanan']} tanesine kod atandı.")
+    # Belge ve kayıt sayısı artık farklı olabilir: karma KDV'li bir belge
+    # oranlarına bölünüp birden fazla kayıt üretiyor.
+    print(f"\n{ozet['fis_sayisi']} belge · {ozet['kayit_sayisi']} kayıt · "
+          f"{ozet['kod_atanan']} kayda masraf kodu atandı.")
     for uyari in ozet["uyarilar"]:
         print(f"  ! {uyari}")
     print()
     for f in gorunum:
         kod = f["expenseCode"]
         isaret = "  " if kod != ayarlar.KOD_YOK_ISARETI else " !"
-        print(f"{isaret}{f['index']}. {f['supplier'] or '(unvan okunamadı)'}"
+        no = (f"{f['index']}.{f['part']}" if (f["partCount"] or 1) > 1
+              else f"{f['index']}.")
+        print(f"{isaret}{no} {f['supplier'] or '(unvan okunamadı)'}"
               f"   [{f['position'] or '-'}]  güven={f['confidence']}")
         print(f"     {kod}  {f['expenseDescription']}")
         print(f"     tarih={f['date']}  toplam={f['totalAmount']}  "

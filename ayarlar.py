@@ -68,6 +68,29 @@ KDV_TUTARLILIK_KONTROLU = True
 KDV_TOLERANS_TL = 0.5
 KDV_TOLERANS_ORAN = 0.05
 
+# --- Karma KDV'li belgeyi oranlara bölme ----------------------------------
+# Market fişlerinde gıda %1, temizlik %20 olur. Eskiden böyle bir belge tek bir
+# koda sığmadığı için tamamen "Uyarı" dönüyordu (ölçüldü: 15 fişin 10-11'i).
+# Artık belge oranlara bölünüp her parçaya kendi kodu atanıyor — masraf kodunun
+# son bileşeni zaten KDV oranı (P.001.0011.01 = Yemek %1).
+#
+# False yapılırsa sistem birebir eski davranışa döner; üretimde sürpriz çıkarsa
+# geri alma yolu kod değişikliği gerektirmesin diye.
+KARMA_KDV_BOLME = True
+
+# Bölmenin kabul edilmesi için iki bağımsız denklem tutmalı:
+#   Σ parça tutarı  == belge toplamı        (para bütünlüğü)
+#   Σ parça KDV'si  == belge TOPKDV'si      (oran dağılımı bütünlüğü)
+# Tutmuyorsa model bir yeri yanlış okumuştur; bölme iptal edilip tek "Uyarı"
+# kaydına dönülür. Çift kayıt riskine karşı asıl koruma bu.
+#
+# Toleranslar dar: burada satır bazında yuvarlama değil, TOPLAM ile parçaların
+# toplamı karşılaştırılıyor; bunların kuruşu kuruşuna tutması beklenir.
+# (Doğrulandı — Migros: 220,85+268,19 = 489,04 = TOPLAM, 2,19+40,91 = 43,10 =
+#  TOPKDV. ŞOK: 157,17+270,25 = 427,42, türetilen 1,56+45,04 = 46,60.)
+BOLME_TOPLAM_TOLERANS_TL = 0.05
+BOLME_KDV_TOLERANS_TL = 0.10
+
 # --- Masraf kodu atanamadığında ------------------------------------------
 # OCR projesinde ölçüldü: 16 gerçek fişin 9'unda kod atanamıyor (çoğunlukla
 # karma KDV). Bu bir hata değil, sık görülen normal bir sonuç. null yerine açık
@@ -81,6 +104,7 @@ KOD_YOK_ACIKLAMALARI = {
     "oran_listede_yok": "Fişteki %{oran} KDV oranı masraf listesinde yok",
     "katalogda_yok": "Bu kategori ve %{oran} KDV oranı için masraf listesinde kod yok",
     "kdv_tutmuyor": "KDV tutarı orana uymuyor (%{oran} için {beklenen} TL beklenirken fişte {gelen} TL yazıyor); fişte birden fazla KDV oranı olabilir",
+    "bolme_tutmadi": "Belge KDV oranlarına bölünemedi: parçaların toplamı {beklenen} TL olmalıyken {gelen} TL çıktı. Bir kalem atlanmış veya iki kez sayılmış olabilir",
     "bilinmiyor": "KDV okunamadı veya birden fazla KDV oranı var",
 }
 
@@ -91,10 +115,13 @@ TARIH_BICIMI = "%Y-%m-%d"
 # sağdakiler JSON'da görünen adlar — istediğiniz gibi değiştirebilirsiniz.
 # Dördü de her zaman çıktıda bulunur.
 UST_DUZEY_ADLARI = {
-    "fis_sayisi": "receiptCount",   # fotoğrafta bulunan belge sayısı
-    "kod_atanan": "codedCount",     # bunlardan kaçına masraf kodu atanabildi
-    "uyarilar":   "warnings",       # fiş bazında değil, OKUMANIN TAMAMINA dair uyarılar
-    "fisler":     "receipts",       # kayıtların kendisi
+    "fis_sayisi":   "receiptCount",  # fotoğrafta bulunan BELGE sayısı
+    # Karma KDV'li bir belge birden fazla kayıt üretir, o yüzden bu ikisi artık
+    # farklı sayılar: 1 belge -> 2 kayıt olabilir.
+    "kayit_sayisi": "recordCount",   # üretilen KAYIT sayısı
+    "kod_atanan":   "codedCount",    # KAYITLARDAN kaçına masraf kodu atanabildi
+    "uyarilar":     "warnings",      # fiş bazında değil, OKUMANIN TAMAMINA dair uyarılar
+    "fisler":       "receipts",      # kayıtların kendisi
 }
 
 # Her fiş kaydında hangi alan, hangi isimle, hangi sırayla yer alacak.
@@ -107,7 +134,14 @@ UST_DUZEY_ADLARI = {
 #   İsmi değiştirmek   -> soldaki metni değiştirin ("date" -> "fisTarihi")
 #
 # Kullanılabilir iç adlar (kaynağı: masraf.fis_havuzu):
-#   sira         fotoğraftaki kaçıncı fiş (1'den başlar)
+#   sira         fotoğraftaki kaçıncı BELGE (1'den başlar). Karma KDV'li bir
+#                belgenin bütün parçaları AYNI numarayı taşır.
+#   parca        o belgenin kaçıncı KDV parçası (1'den başlar)
+#   parca_sayisi belgenin kaç parçaya bölündüğü (bölünmediyse 1)
+#   belge_toplam belgenin genel toplamı — DİKKAT: bunu çıktıya koyarsanız her
+#                parçada tekrar eder; toplarsanız belge birden çok kez sayılır
+#   belge_kdv    belgenin TOPKDV'si (aynı uyarı geçerli)
+#   kdv_turetildi bu parçanın KDV'si belgede yazmıyordu, orandan hesaplandı
 #   konum        fişin fotoğraftaki yeri ("sol üst")
 #   saglayici    işletmenin ticari unvanı
 #   kod          Excel'den gelen ExpenseCode (atanamadıysa KOD_YOK_ISARETI)
@@ -120,6 +154,7 @@ UST_DUZEY_ADLARI = {
 #   kategori     tespit edilen kategori ("otopark")
 #   tip          masraf tipi "P" / "Y"
 #   guven        modelin okuma güveni ("yuksek" / "orta" / "dusuk")
+#   gerekce      kategorinin neden seçildiği (parça bazında)
 #   uyari_var    o fişte bir sorun var mı (true/false) — sebebi aciklama'da yazar
 #   uyarilar     aynı sorunların uzun metinleri (liste); ayrıntı isterseniz
 #
@@ -131,7 +166,11 @@ UST_DUZEY_ADLARI = {
 # null olur. Bu kasıtlı: güvenmediğimiz bir oranı çıktıya koymak, muhasebenin
 # ona güvenmesine yol açardı.
 MASRAF_CIKTI_ALANLARI = [
-    #("index",              "sira"),
+    # index + part birlikte kaydın KİMLİĞİDİR. Karma KDV'li bir belge birden
+    # fazla kayıt ürettiği için kayıtlar artık belgelerle 1:1 değil; bu ikisi
+    # olmadan hangi satırın hangi belgeden geldiği çıktıdan anlaşılmaz.
+    ("index",              "sira"),
+    ("part",               "parca"),
     #("position",           "konum"),
     #("supplier",           "saglayici"),
     ("expenseCode",        "kod"),
@@ -147,4 +186,10 @@ MASRAF_CIKTI_ALANLARI = [
     # ("expenseType",      "tip"),
     # ("expectedVat",      "beklenen_kdv"),
     # ("warnings",         "uyarilar"),   # bayrak yerine uzun metinler
+    # ("partCount",        "parca_sayisi"),
+    # ("vatDerived",       "kdv_turetildi"),
+    # ("reason",           "gerekce"),
+    # DİKKAT: belge_toplam/belge_kdv her parçada TEKRAR EDER. Çıktıya koyup
+    # toplarsanız aynı belgeyi birden çok kez saymış olursunuz.
+    # ("documentTotal",    "belge_toplam"),
 ]

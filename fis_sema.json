@@ -95,6 +95,110 @@
               "orta",
               "dusuk"
             ]
+          },
+          "kirilim_kaynagi": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "tablo",
+              "kalemler",
+              null
+            ],
+            "description": "Kirilim nereden geldi: basili dokum tablosundan mi, kalemlerden mi"
+          },
+          "kdv_kirilimi": {
+            "type": "array",
+            "description": "Belgenin KDV oranlarina gore kirilimi; tek oranliysa 1 elemanli",
+            "items": {
+              "type": "object",
+              "properties": {
+                "oran": {
+                  "type": "integer",
+                  "description": "Belgede YAZAN oran"
+                },
+                "tutar": {
+                  "type": "number",
+                  "description": "Bu orana ait KDV DAHIL toplam"
+                },
+                "kdv_tutari": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "Belgede yaziyorsa; yoksa null (sistem hesaplar)"
+                },
+                "kategori": {
+                  "type": "string",
+                  "enum": [
+                    "otopark",
+                    "yakit",
+                    "noter",
+                    "saglik",
+                    "kirtasiye",
+                    "terzi_kuru_temizleme",
+                    "temizlik_yikama",
+                    "nakliye",
+                    "yurtdisi_seyahat",
+                    "yurtici_seyahat",
+                    "ulasim_taksi",
+                    "personel_kiyafet",
+                    "yemek_icecek",
+                    "cep_telefonu",
+                    "fotograf",
+                    "tasit_bakim",
+                    "bina_bakim",
+                    "demirbas_bakim",
+                    "temsil_agirlama",
+                    "magaza_malzeme",
+                    "vergi_harc",
+                    "diger_giderler"
+                  ]
+                },
+                "gerekce": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "oran",
+                "tutar",
+                "kdv_tutari",
+                "kategori",
+                "gerekce"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "kalemler": {
+            "type": "array",
+            "description": "Urun satirlari; yalnizca birden fazla oran varsa. Indirim satirlari EKSI tutarla",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ad": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "oran": {
+                  "type": "integer"
+                },
+                "tutar": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "ad",
+                "oran",
+                "tutar"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -108,7 +212,10 @@
           "karma_kdv",
           "kategori",
           "gerekce",
-          "guven"
+          "guven",
+          "kirilim_kaynagi",
+          "kdv_kirilimi",
+          "kalemler"
         ],
         "additionalProperties": false
       }

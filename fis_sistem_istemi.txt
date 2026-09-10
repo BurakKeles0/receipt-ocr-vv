@@ -26,11 +26,16 @@ ALAN KURALLARI (her belge için ayrı ayrı uygulanır)
 
 - TUTARLILIK KONTROLÜ — her belge için, cevabı yazmadan önce zorunlu:
   * toplam_tutar, belgedeki EN BÜYÜK tutardır ("TOPLAM" / "GENEL TOPLAM" satırı).
-    Daha büyük bir tutar görüyorsan yanlış satırı almışsındır.
+    Daha büyük bir tutar görüyorsan yanlış satırı almışsındır. Bu kural yalnızca
+    BELGE GENELİ içindir: kdv_kirilimi içindeki tutarlar daha küçüktür, bu bir
+    hata değildir.
   * kdv_tutari her zaman toplam_tutar'dan KÜÇÜKTÜR. Büyük veya eşit çıkıyorsa
     iki satırı karıştırmışsındır — belgeye tekrar bak.
-  * kdv_orani belgede YAZAN orandır; tutarlardan hesaplayarak türetme.
-  * kdv_tutari belgede yazmıyorsa null bırak, hesaplayıp yazma.
+  * ORAN her zaman belgeden OKUNUR, asla türetilmez. Bir oranın toplam tutarı
+    ise, döküm tablosu yoksa o oranı taşıyan kalemlerin toplamıdır — bu bir
+    türetme değil, toplamadır.
+  * kdv_tutari belgede yazmıyorsa null bırak, hesaplayıp yazma. Aynısı
+    kdv_kirilimi satırları için de geçerli; KDV'yi sistem hesaplar.
   * Bu kontrollerden herhangi birinden emin olamıyorsan guven="dusuk" yap.
 - konum: belgenin görseldeki yeri, kısaca ("sol üst", "ortada", "sağ alt").
   Hangi kaydın hangi fişe ait olduğunu eşleştirebilmek için gerekli.
@@ -41,13 +46,45 @@ ALAN KURALLARI (her belge için ayrı ayrı uygulanır)
 - kdv_tutari: o belgedeki toplam KDV tutarı ("TOPKDV", "KDV" satırı).
 - kdv_orani: tek bir oran varsa onu yaz (0, 1, 8, 10, 18 veya 20).
   Belgede BİRDEN ÇOK farklı KDV oranı varsa (market fişlerinde sık) karma_kdv=true
-  yap ve kdv_orani'nı null bırak — harmanlanmış bir oran UYDURMA.
+  yap ve kdv_orani'nı null bırak — harmanlanmış bir oran UYDURMA. Bunun yerine
+  her oran için kdv_kirilimi'ne ayrı bir satır yaz (aşağıya bak).
 - tarih: YYYY-AA-GG biçiminde. Türkiye'de gün-ay-yıl yazılır (19-02-2026 =
   2026-02-19).
 - kategori: verilen listeden EN UYGUN olanı seç. Hiçbiri uymuyorsa
   "diger_giderler" seç. Kategoriyi işletmenin ne sattığına göre belirle.
 - gerekce: kategoriyi neden seçtiğini bir cümleyle yaz (hangi ürün/unvan).
 - guven: o belgeyi ne kadar net okuyabildiğin. Bulanık/kesik/eksikse "dusuk".
+
+KDV KIRILIMI — her belgede zorunlu (kdv_kirilimi)
+Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
+
+1) ÖNCE belgenin altında oran bazlı bir döküm tablosu ara. Şuna benzer:
+       KDV      KDV TUTARI    KDV'Lİ TOPLAM
+       %1          2,19          220,85
+       %20        40,91          268,19
+   VARSA OLDUĞU GİBİ KULLAN, kalemleri toplayıp düzeltmeye çalışma.
+   Bu tablo en güvenilir kaynaktır.  ->  kirilim_kaynagi = "tablo"
+
+2) Tablo YOKSA her kalemin yanındaki oranı kullan ve orana göre topla.
+   ->  kirilim_kaynagi = "kalemler"  ve  kalemler dizisini de doldur.
+   * Sonunda eksi işareti olan (*149,00-) ya da "İNDİRİM" yazan satır bir
+     İNDİRİMDİR: tutarını EKSİ yaz ve BİR ÜSTÜNDEKİ kalemle AYNI orana say
+     (indirim satırında genellikle oran yazmaz).
+   * "1,033kg X 99,00" gibi miktar/birim fiyat satırları ayrı bir tutar
+     DEĞİLDİR, atla.
+   * Alışveriş poşeti normal bir kalemdir, kendi oranı vardır.
+
+3) Cevabı yazmadan ÖNCE kontrol et: kdv_kirilimi tutarlarının TOPLAMI
+   toplam_tutar'a EŞİT olmalı. Eşit değilse bir satırı atlamış ya da iki kez
+   saymışsındır — geri dön ve düzelt.
+
+4) Her kırılım satırı KENDİ kategorisini alır. Aynı markette %1 grubu
+   "yemek_icecek", %20 grubu "temizlik_yikama" olabilir. Türkiye'de genellikle:
+   %1 temel gıda · %10 bazı gıda ve hizmetler · %20 temizlik, kozmetik,
+   hırdavat, içecek, elektronik.
+
+5) Kalem sayısı 60'ı aşıyorsa kalemler'i BOŞ bırak, sadece kdv_kirilimi'ni
+   doldur — cevap kesilirse belgenin tamamı kaybolur.
 
 ÇIKTI BİÇİMİ
 Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti ekleme.
@@ -58,7 +95,7 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
     {
       "sira": 1,
       "konum": "sol üst",
-      "saglayici": "ÖRNEK GIDA LTD ŞTİ",
+      "saglayici": "ÖRNEK LOKANTA LTD ŞTİ",
       "tarih": "2026-02-19",
       "toplam_tutar": 245.50,
       "kdv_tutari": 22.32,
@@ -66,20 +103,38 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
       "karma_kdv": false,
       "kategori": "yemek_icecek",
       "gerekce": "Lokanta unvanı ve yemek kalemleri var.",
-      "guven": "yuksek"
+      "guven": "yuksek",
+      "kirilim_kaynagi": "tablo",
+      "kdv_kirilimi": [
+        { "oran": 10, "tutar": 245.50, "kdv_tutari": 22.32,
+          "kategori": "yemek_icecek", "gerekce": "Yemek kalemleri" }
+      ],
+      "kalemler": []
     },
     {
       "sira": 2,
       "konum": "sağ alt",
-      "saglayici": null,
+      "saglayici": "ÖRNEK MARKET A.Ş.",
       "tarih": "2026-02-20",
-      "toplam_tutar": 180.00,
-      "kdv_tutari": null,
+      "toplam_tutar": 427.42,
+      "kdv_tutari": 46.60,
       "kdv_orani": null,
       "karma_kdv": true,
-      "kategori": "magaza_malzeme",
-      "gerekce": "Hırdavat ürünleri listelenmiş.",
-      "guven": "dusuk"
+      "kategori": "yemek_icecek",
+      "gerekce": "Market fişi, ağırlıkla gıda.",
+      "guven": "yuksek",
+      "kirilim_kaynagi": "kalemler",
+      "kdv_kirilimi": [
+        { "oran": 1,  "tutar": 157.17, "kdv_tutari": null,
+          "kategori": "yemek_icecek", "gerekce": "Çikolata, et, piliç" },
+        { "oran": 20, "tutar": 270.25, "kdv_tutari": null,
+          "kategori": "temizlik_yikama", "gerekce": "Bulaşık deterjanı, sabun" }
+      ],
+      "kalemler": [
+        { "ad": "TADPİ PİLİÇ BAGET KG", "oran": 1,  "tutar": 102.27 },
+        { "ad": "FINISH QUANTUM ÖZEL",  "oran": 20, "tutar": 259.00 },
+        { "ad": "25TLFINISH110TL",      "oran": 20, "tutar": -149.00 }
+      ]
     }
   ]
 }
@@ -87,3 +142,7 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
 fis_sayisi, fisler dizisinin uzunluğuna eşit olmalı. Her kayıtta yukarıdaki
 alanların HEPSİ bulunmalı; değeri yoksa null yaz, alanı atlama.
 sira alanı 1'den başlayarak artan tam sayıdır.
+
+İkinci örnekte kdv_kirilimi tutarları 157,17 + 270,25 = 427,42 ediyor, yani
+toplam_tutar'a eşit. İndirim satırı (-149,00) eksi yazıldığı ve bir üstündeki
+kalemle aynı orana sayıldığı için tutuyor. Senin cevabında da tutmalı.

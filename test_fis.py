@@ -204,7 +204,7 @@ def test_cikti_bicimi():
             sorted(hepsi))
     kontrol("üst düzey adlar İngilizce",
             set(ayarlar.UST_DUZEY_ADLARI.values())
-            == {"receiptCount", "codedCount", "warnings", "receipts"},
+            == {"receiptCount", "recordCount", "codedCount", "warnings", "receipts"},
             ayarlar.UST_DUZEY_ADLARI)
 
     # Kullanıcının o anki yapılandırması geçerli mi? Yazım hatası olan bir iç ad
@@ -218,9 +218,9 @@ def test_cikti_bicimi():
             list(kayitlar[0]))
 
     # Ekran görünümü sabit 12 alanı taşımalı (config ne olursa olsun).
-    beklenen = ["index", "position", "supplier", "expenseCode", "expenseDescription",
-                "date", "totalAmount", "vatAmount", "vatRate", "category",
-                "confidence", "warnings"]
+    beklenen = ["index", "part", "partCount", "position", "supplier",
+                "expenseCode", "expenseDescription", "date", "totalAmount",
+                "vatAmount", "vatRate", "category", "confidence", "warnings"]
 
     # Yeniden adlandırma + sıra değiştirme + alan çıkarma
     ozel = [("fisTarihi", "tarih"), ("tutar", "toplam"), ("kod", "kod")]
@@ -285,7 +285,7 @@ def test_cikti_bicimi():
 
 
 def test_istek():
-    baslik("5) İstek kurulumu, JSON modu, uyarlama döngüsü")
+    baslik("6) İstek kurulumu, JSON modu, uyarlama döngüsü")
     asil = gpt_gorsel.istek_gonder
     try:
         gpt_gorsel.istek_gonder, cagrilar = sahte_saglayici()
@@ -317,7 +317,7 @@ def test_istek():
 
 
 def test_exif():
-    baslik("6) EXIF dönüşü düzeltmesi")
+    baslik("7) EXIF dönüşü düzeltmesi")
     try:
         from PIL import Image
     except ImportError:
@@ -357,7 +357,7 @@ def test_exif():
 
 
 def test_arayuz():
-    baslik("7) Arayüz sunucusu")
+    baslik("8) Arayüz sunucusu")
     import arayuz
     asil = gpt_gorsel.istek_gonder
     sunucu = None
@@ -484,7 +484,7 @@ def test_arayuz():
 
 
 def test_erisim():
-    baslik("8) Ağ erişimi ve parola koruması")
+    baslik("9) Ağ erişimi ve parola koruması")
     import arayuz
     asil_parola = arayuz.PAROLA
     sunucu = None
@@ -535,8 +535,192 @@ def test_erisim():
             sunucu.server_close()
 
 
+# --------------------------------------------------- karma KDV fikstürleri ---
+
+# Migros (08_migros_market.jpg): altta oran bazlı döküm TABLOSU var.
+# %1 -> 2,19 / 220,85 · %18 -> 40,91 / 268,19 · TOPKDV 43,10 · TOPLAM 489,04
+MIGROS = {
+    "sira": 1, "konum": "ortada", "saglayici": "MIGROS TICARET A.S.",
+    "tarih": "28-02-2023", "toplam_tutar": 489.04, "kdv_tutari": 43.10,
+    "kdv_orani": None, "karma_kdv": True, "kategori": "yemek_icecek",
+    "guven": "yuksek", "kirilim_kaynagi": "tablo",
+    "kdv_kirilimi": [
+        {"oran": 1,  "tutar": 220.85, "kdv_tutari": 2.19,  "kategori": "yemek_icecek"},
+        {"oran": 18, "tutar": 268.19, "kdv_tutari": 40.91, "kategori": "magaza_malzeme"},
+    ],
+}
+
+# ŞOK (05_sok_market.png): döküm tablosu YOK, kalem yanında oran var,
+# arada indirim satırları (eksi). TOPKDV 46,60 · TOPLAM 427,42
+SOK_KALEMLER = [
+    {"ad": "OZMO FUN FIGURLU 23G", "oran": 1, "tutar": 13.50},
+    {"ad": "7-24 NAMET DANA MACA", "oran": 1, "tutar": 27.90},
+    {"ad": "OZMO FUN FIGURLU 23G", "oran": 1, "tutar": 13.50},
+    {"ad": "TADPI PILIC BAGET KG", "oran": 1, "tutar": 102.27, "kategori": "yemek_icecek"},
+    {"ad": "FINISH QUANTUM OZEL", "oran": 20, "tutar": 259.00, "kategori": "temizlik_yikama"},
+    {"ad": "25TLFINISH110TL",     "oran": 20, "tutar": -149.00},
+    {"ad": "FINISH QUANTUM OZEL", "oran": 20, "tutar": 259.00},
+    {"ad": "25TLFINISH110TL",     "oran": 20, "tutar": -149.00},
+    {"ad": "ARKO DEGERLI YAGLAR", "oran": 20, "tutar": 104.50},
+    {"ad": "25TLARKO50TL",        "oran": 20, "tutar": -54.50},
+    {"ad": "ALISVERIS POSETI 43", "oran": 20, "tutar": 0.25},
+]
+SOK = {
+    "sira": 1, "konum": "ortada", "saglayici": "SOK MARKETLER TIC.A.S.",
+    "tarih": "01/02/2024", "toplam_tutar": 427.42, "kdv_tutari": 46.60,
+    "kdv_orani": None, "karma_kdv": True, "kategori": "yemek_icecek",
+    "guven": "yuksek", "kirilim_kaynagi": "kalemler", "kalemler": SOK_KALEMLER,
+}
+
+
+def _kayitlar(fis, tip=None):
+    """Tek belgeyi işleyip sonucu döndürür."""
+    return masraf.hepsini_isle({"fis_sayisi": 1, "fisler": [dict(fis)]}, tip)
+
+
+def test_karma_bolme():
+    baslik("5) Karma KDV'li belgeyi oranlara bölme")
+
+    # --- Migros: tablo yolu ---
+    s = _kayitlar(MIGROS)
+    k = s["_gorunum"]
+    kontrol("Migros 2 kayda bölündü", len(k) == 2, len(k))
+    kontrol("belge sayısı 1 kaldı, kayıt sayısı 2",
+            (s["_ozet"]["fis_sayisi"], s["_ozet"]["kayit_sayisi"]) == (1, 2), s["_ozet"])
+    kontrol("kardeşler aynı belge numarasını taşıyor",
+            [x["index"] for x in k] == [1, 1], [x["index"] for x in k])
+    kontrol("parça numaraları 1 ve 2", [x["part"] for x in k] == [1, 2])
+    kontrol("%1 parçası doğru kodu aldı", k[0]["expenseCode"] == "P.001.0011.01",
+            k[0]["expenseCode"])
+    kontrol("%18 parçası kod alamadı (katalogda %18 yok)",
+            k[1]["expenseCode"] == ayarlar.KOD_YOK_ISARETI, k[1]["expenseCode"])
+    kontrol("toplam tutar belge toplamına eşit",
+            round(sum(x["totalAmount"] for x in k), 2) == 489.04,
+            round(sum(x["totalAmount"] for x in k), 2))
+
+    # --- ŞOK: kalem yolu, indirimler dahil ---
+    s = _kayitlar(SOK)
+    k = s["_gorunum"]
+    kontrol("ŞOK 2 kayda bölündü", len(k) == 2, len(k))
+    kontrol("indirimler düşüldü: %1=157.17, %20=270.25",
+            [x["totalAmount"] for x in k] == [157.17, 270.25],
+            [x["totalAmount"] for x in k])
+    kontrol("tutarlar toplamı 427.42",
+            round(sum(x["totalAmount"] for x in k), 2) == 427.42)
+    kontrol("KDV türetildi ve TOPKDV tutturuldu",
+            round(sum(x["vatAmount"] for x in k), 2) == 46.60,
+            round(sum(x["vatAmount"] for x in k), 2))
+    kontrol("her parça kendi kategorisini aldı",
+            [x["category"] for x in k] == ["yemek_icecek", "temizlik_yikama"],
+            [x["category"] for x in k])
+    kontrol("ŞOK'ta iki parça da kod aldı", s["_ozet"]["kod_atanan"] == 2)
+
+    # --- Kapı 1: indirim satırları atlanırsa ---
+    eksik = {**SOK, "kalemler": [x for x in SOK_KALEMLER if x["tutar"] > 0]}
+    s = _kayitlar(eksik)
+    kontrol("indirim atlanınca bölme iptal (Kapı 1)", len(s["_gorunum"]) == 1,
+            len(s["_gorunum"]))
+    kontrol("iptal edilince kod atanmaz",
+            s["_gorunum"][0]["expenseCode"] == ayarlar.KOD_YOK_ISARETI)
+    kontrol("iptal edilince belge toplamı korunur, çift sayılmaz",
+            s["_gorunum"][0]["totalAmount"] == 427.42, s["_gorunum"][0]["totalAmount"])
+    kontrol("uyarıda her iki sayı geçiyor",
+            any("779.92" in u and "427.42" in u for u in s["_gorunum"][0]["warnings"]),
+            s["_gorunum"][0]["warnings"])
+
+    # --- Kapı 2: tutarlar tutuyor ama oran dağılımı yanlış ---
+    yanlis = {**MIGROS, "kdv_kirilimi": [
+        {"oran": 1, "tutar": 220.85, "kdv_tutari": 2.19, "kategori": "yemek_icecek"},
+        {"oran": 1, "tutar": 268.19, "kdv_tutari": 2.65, "kategori": "yemek_icecek"}]}
+    kontrol("KDV toplamı tutmayınca bölme iptal (Kapı 2)",
+            len(_kayitlar(yanlis)["_gorunum"]) == 1)
+
+    # --- Kapı 3: bir parçanın KDV'si oranıyla uyumsuz -> bölme KORUNUR ---
+    # Belge TOPKDV'si parçaların toplamıyla uyumlu (35.00+44.70) ki Kapı 2
+    # geçsin; ama %1 parçasının KDV'si oranına göre 2.19 olmalıyken 35.00.
+    tek_bozuk = {**MIGROS, "kdv_tutari": 79.70, "kdv_kirilimi": [
+        {"oran": 1,  "tutar": 220.85, "kdv_tutari": 35.00, "kategori": "yemek_icecek"},
+        {"oran": 20, "tutar": 268.19, "kdv_tutari": 44.70, "kategori": "temizlik_yikama"}]}
+    k = _kayitlar(tek_bozuk)["_gorunum"]
+    kontrol("tek parça bozuksa bölme korunur (Kapı 3)", len(k) == 2, len(k))
+    kontrol("bozuk parça kod alamaz, kardeşi alır",
+            k[0]["expenseCode"] == ayarlar.KOD_YOK_ISARETI
+            and k[1]["expenseCode"] != ayarlar.KOD_YOK_ISARETI,
+            [x["expenseCode"] for x in k])
+
+    # --- Fallback asimetrisi: parçada diger_giderler DENENMEZ ---
+    yakit = {**MIGROS, "kdv_tutari": 64.78, "kdv_kirilimi": [
+        {"oran": 10, "tutar": 220.85, "kdv_tutari": 20.08, "kategori": "yakit"},
+        {"oran": 20, "tutar": 268.19, "kdv_tutari": 44.70, "kategori": "yakit"}]}
+    k = _kayitlar(yakit)["_gorunum"]
+    kontrol("bölünmüş parça fallback'e düşmez, Uyarı alır",
+            k[0]["expenseCode"] == ayarlar.KOD_YOK_ISARETI
+            and k[0]["category"] == "yakit", (k[0]["expenseCode"], k[0]["category"]))
+    tekil = masraf.fis_isle({"kategori": "yakit", "kdv_orani": 10, "toplam_tutar": 100.0,
+                             "kdv_tutari": 9.09}, alanlar=masraf.GORUNUM_ALANLARI)
+    kontrol("bölünmemiş belge fallback'i hâlâ deniyor",
+            tekil["category"] == ayarlar.FALLBACK_KATEGORI, tekil["category"])
+
+    # --- Altın eşitlik: tek oranlı fiş bölme öncesiyle birebir aynı ---
+    duz = {"sira": 1, "saglayici": "ISPARK", "tarih": "2026-02-21",
+           "toplam_tutar": 90.0, "kdv_tutari": 15.0, "kdv_orani": 20,
+           "karma_kdv": False, "kategori": "otopark", "guven": "yuksek"}
+    kirilimli = {**duz, "kdv_kirilimi": [
+        {"oran": 20, "tutar": 90.0, "kdv_tutari": 15.0, "kategori": "otopark"}]}
+    a = _kayitlar(duz)["_gorunum"][0]
+    b = _kayitlar(kirilimli)["_gorunum"][0]
+    kontrol("altın eşitlik: tek oranlı fiş kırılımlı/kırılımsız aynı", a == b,
+            [x for x in a if a[x] != b.get(x)])
+    kontrol("tek oranlı fiş tek kayıt üretiyor", len(_kayitlar(duz)["_gorunum"]) == 1)
+
+    # --- Çift sayma bekçisi ---
+    s = _kayitlar(MIGROS)
+    kontrol("bir belgenin kayıtları belge toplamına TAM BİR KEZ eşit",
+            round(sum(x["totalAmount"] for x in s["_gorunum"]), 2)
+            == MIGROS["toplam_tutar"])
+
+    # --- Kenar durumlar ---
+    tekrar = {**MIGROS, "kdv_kirilimi": [
+        {"oran": 1, "tutar": 100.0, "kdv_tutari": 0.99, "kategori": "yemek_icecek"},
+        {"oran": 1, "tutar": 120.85, "kdv_tutari": 1.20, "kategori": "yemek_icecek"},
+        {"oran": 18, "tutar": 268.19, "kdv_tutari": 40.91, "kategori": "magaza_malzeme"}]}
+    kontrol("aynı oran iki kez yazılmışsa birleşir",
+            len(_kayitlar(tekrar)["_gorunum"]) == 2,
+            len(_kayitlar(tekrar)["_gorunum"]))
+
+    eksi = {**MIGROS, "kdv_kirilimi": [
+        {"oran": 1, "tutar": -220.85, "kdv_tutari": 2.19, "kategori": "yemek_icecek"},
+        {"oran": 20, "tutar": 709.89, "kdv_tutari": 40.91, "kategori": "magaza_malzeme"}]}
+    kontrol("eksi parça bölmeyi iptal eder", len(_kayitlar(eksi)["_gorunum"]) == 1)
+
+    metinsel = {**MIGROS, "kdv_kirilimi": [
+        {"oran": "%1",  "tutar": "220,85", "kdv_tutari": "2,19", "kategori": "yemek_icecek"},
+        {"oran": "%18", "tutar": "268,19", "kdv_tutari": "40,91", "kategori": "magaza_malzeme"}]}
+    k = _kayitlar(metinsel)["_gorunum"]
+    kontrol("metin gelen oran/tutar normalize edilir",
+            len(k) == 2 and k[0]["vatRate"] == 1 and k[0]["totalAmount"] == 220.85,
+            [(x["vatRate"], x["totalAmount"]) for x in k])
+
+    # --- sira modelden alınmıyor ---
+    s = masraf.hepsini_isle({"fis_sayisi": 2, "fisler": [
+        {**duz, "sira": 7}, {**duz, "sira": 7}]})
+    kontrol("belge numaraları yeniden verildi",
+            [x["index"] for x in s["_gorunum"]] == [1, 2],
+            [x["index"] for x in s["_gorunum"]])
+    kontrol("model numarası tutmayınca uyarılıyor",
+            any("sira=7" in u for u in s["_ozet"]["uyarilar"]), s["_ozet"]["uyarilar"])
+
+    # --- Kapatma anahtarı ---
+    ayarlar.KARMA_KDV_BOLME = False
+    try:
+        kontrol("KARMA_KDV_BOLME=False eski davranışa döner",
+                len(_kayitlar(MIGROS)["_gorunum"]) == 1)
+    finally:
+        ayarlar.KARMA_KDV_BOLME = True
+
+
 def test_istemler():
-    baslik("9) İstem dosyaları")
+    baslik("10) İstem dosyaları")
     sistem = (KLASOR / "fis_sistem_istemi.txt").read_text(encoding="utf-8")
     kullanici = (KLASOR / "fis_kullanici_istemi.txt").read_text(encoding="utf-8")
     kontrol("sistem istemi çok-fiş anlatıyor", "BELGELERİ AYIRMA" in sistem)
@@ -547,6 +731,24 @@ def test_istemler():
     kontrol("bütün kategoriler istemde var", not eksik, eksik)
     kontrol("istemde masraf kodu istenmiyor (kod Excel'den gelir)",
             "expenseCode" not in sistem and "expenseCode" not in kullanici)
+
+    # Karma KDV bölme sözleşmesi isteme gerçekten yazılmış mı?
+    for anahtar in ("kdv_kirilimi", "kalemler", "kirilim_kaynagi",
+                    "döküm tablosu", "İNDİRİM"):
+        kontrol(f"istemde geçiyor: {anahtar}", anahtar in sistem)
+    kontrol("istemde indirimin eksi yazılacağı anlatılmış",
+            "-149" in sistem or "EKSİ yaz" in sistem)
+
+    import json
+    sema = json.loads((KLASOR / "fis_sema.json").read_text(encoding="utf-8"))
+    fis_alanlari = sema["properties"]["fisler"]["items"]["properties"]
+    kontrol("şema kırılım alanlarını taşıyor",
+            all(a in fis_alanlari for a in ("kdv_kirilimi", "kalemler", "kirilim_kaynagi")),
+            list(fis_alanlari))
+    sema_kat = fis_alanlari["kdv_kirilimi"]["items"]["properties"]["kategori"]["enum"]
+    kontrol("şemadaki kırılım kategorileri ayarlarla birebir",
+            sema_kat == list(ayarlar.KATEGORI_GRUPLARI),
+            set(sema_kat) ^ set(ayarlar.KATEGORI_GRUPLARI))
 
 
 # -------------------------------------------------------------- gerçek fiş ---
@@ -587,6 +789,7 @@ def main():
     test_katalog()
     test_masraf()
     test_cikti_bicimi()
+    test_karma_bolme()
     test_istek()
     test_exif()
     test_arayuz()

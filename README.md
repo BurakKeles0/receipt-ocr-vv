@@ -142,32 +142,45 @@ tutar/KDV satırlarını okunamaz hale getiriyordu.
 
 ```json
 {
-  "receiptCount": 3,
+  "receiptCount": 1,
+  "recordCount": 2,
   "codedCount": 2,
   "warnings": [],
   "receipts": [
     {
-      "expenseCode": "P.001.0011.10",
-      "expenseDescription": "Yemek/İçme suyu/içeçek kdv %10",
-      "date": "2026-02-19",
-      "totalAmount": 291.5,
-      "vatRate": 10,
+      "index": 1,
+      "part": 1,
+      "expenseCode": "P.001.0011.01",
+      "expenseDescription": "Yemek/İçme suyu/içeçek kdv %1",
+      "date": "2024-02-01",
+      "totalAmount": 157.17,
+      "vatRate": 1,
       "hasWarning": false
     },
     {
-      "expenseCode": "Uyarı",
-      "expenseDescription": "KDV tutarı orana uymuyor (%1 için 4.23 TL beklenirken fişte 46.6 TL yazıyor); fişte birden fazla KDV oranı olabilir",
-      "date": "2026-02-21",
-      "totalAmount": 427.42,
-      "vatRate": null,
-      "hasWarning": true
+      "index": 1,
+      "part": 2,
+      "expenseCode": "P.005.0001.20",
+      "expenseDescription": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama %20",
+      "date": "2024-02-01",
+      "totalAmount": 270.25,
+      "vatRate": 20,
+      "hasWarning": false
     }
   ]
 }
 ```
 
-- `warnings` (üst düzey) **tek bir durumda** dolar: model kendi saydığı fiş
-  sayısıyla döndürdüğü liste uyuşmazsa. Listeye güveniriz ama sessiz geçmeyiz.
+Bu tek bir market fişi: karma KDV'li olduğu için oranlarına bölünmüş.
+**Kaydın birincil anahtarı artık `index` + `part`** — `index` tek başına
+benzersiz değil, aynı belgeden gelen kayıtlar aynı numarayı taşır.
+
+- `receiptCount` fotoğraftaki **belge** sayısı, `recordCount` üretilen **kayıt**
+  sayısıdır. Karma KDV'li bir belge birden fazla kayıt üretir, bu yüzden ikisi
+  farklı olabilir. `codedCount` kayıtları sayar.
+- `warnings` (üst düzey) iki durumda dolar: model kendi saydığı belge sayısıyla
+  döndürdüğü liste uyuşmazsa, ya da belge numaralarını tutarsız verirse.
+  Listeye güveniriz ama sessiz geçmeyiz.
 - `hasWarning` sadece bayrak; **sebep her zaman `expenseDescription`'da** yazar.
 - Kod atanamayınca `expenseCode` null değil `"Uyarı"` döner — karşı taraf boş
   alana bakıp "veri gelmemiş" sanmasın diye.
@@ -182,10 +195,11 @@ tutar/KDV satırlarını okunamaz hale getiriyordu.
 
 ```python
 UST_DUZEY_ADLARI = {
-    "fis_sayisi": "receiptCount",
-    "kod_atanan": "codedCount",
-    "uyarilar":   "warnings",
-    "fisler":     "receipts",
+    "fis_sayisi":   "receiptCount",   # BELGE sayısı
+    "kayit_sayisi": "recordCount",    # KAYIT sayısı (karma KDV'li belge >1 üretir)
+    "kod_atanan":   "codedCount",
+    "uyarilar":     "warnings",
+    "fisler":       "receipts",
 }
 ```
 
@@ -203,9 +217,14 @@ MASRAF_CIKTI_ALANLARI = [
 Alan **eklemek** için satır ekleyin, **çıkarmak** için başına `#` koyun,
 **sıralamak** için satırı taşıyın, **adlandırmak** için soldakini değiştirin.
 
-Kullanılabilir iç adlar: `sira`, `konum`, `saglayici`, `kod`, `aciklama`,
-`tarih`, `toplam`, `kdv`, `oran`, `beklenen_kdv`, `kategori`, `tip`, `guven`,
-`uyari_var`, `uyarilar`.
+Kullanılabilir iç adlar: `sira`, `parca`, `parca_sayisi`, `konum`, `saglayici`,
+`kod`, `aciklama`, `tarih`, `toplam`, `kdv`, `oran`, `beklenen_kdv`,
+`kategori`, `tip`, `guven`, `gerekce`, `kdv_turetildi`, `uyari_var`,
+`uyarilar`, `belge_toplam`, `belge_kdv`.
+
+> **`belge_toplam` ve `belge_kdv`'ye dikkat:** bunlar belge geneline aittir ve
+> bölünmüş bir belgenin HER parçasında tekrar eder. Çıktıya koyup toplarsanız
+> aynı belgeyi birden çok kez saymış olursunuz.
 
 Tanınmayan bir iç ad yazarsanız program açık hata verir — ve test paketi bunu
 API parası harcamadan yakalar.
@@ -257,6 +276,51 @@ Bu, modelin `guven: "yuksek"` demesine rağmen yanlış olduğu durumları yakal
 tek mekanizma ve ek API çağrısı gerektirmiyor. Tolerans bilerek gevşek: fişlerde
 satır bazında yuvarlama ve KDV sonrası indirim olabiliyor, amaç kuruş avcılığı
 değil "oran tamamen yanlış"ı yakalamak.
+
+### Karma KDV'li belgeyi oranlara bölme
+
+Market fişinde gıda %1, temizlik %20'dir. Eskiden böyle bir belge tek bir koda
+sığmadığı için tamamen `"Uyarı"` dönüyordu — ölçüldü: **15 gerçek fişin 10-11'i**
+böyle bitiyordu, yani üçte ikisi insan incelemesine gidiyordu.
+
+Artık belge oranlarına bölünüp her parçaya kendi kodu atanıyor. Katalog buna
+zaten uygundu: kodun son bileşeni KDV oranı (`P.001.0011.01` = Yemek %1).
+
+**Mimari:** belge N adet *sentetik tek-oranlı fişe* çevrilip mevcut `fis_havuzu`
+N kez çağrılıyor. Böylece oran kontrolü, KDV aritmetiği ve katalog araması
+parçalara bedavaya uygulanıyor — ve tek oranlı fiş sadece `N==1` durumu oluyor,
+ayrı bir "eski davranış" dalı yok.
+
+**Kaynak önceliği:** belgede oran bazlı döküm tablosu varsa o kullanılır (en
+güvenilir kaynak); yoksa kalem satırlarındaki oranlara göre Python toplar.
+İndirim satırları eksi tutarla geldiği için doğal olarak düşülür — ŞOK fişinde
+ölçüldü: indirimler sayılmazsa toplam 427,42 yerine 779,92 çıkıyor.
+
+**Üç doğrulama kapısı:**
+
+| Kapı | Kontrol | Çökerse |
+|---|---|---|
+| 1 — Para bütünlüğü | Σ parça tutarı == belge toplamı | Bölme iptal, tek "Uyarı" |
+| 2 — KDV bütünlüğü | Σ parça KDV'si == belge TOPKDV'si | Bölme iptal |
+| 3 — Parça bazlı | parça KDV'si oranına uyuyor mu | Bölme korunur, o parça "Uyarı" |
+
+Kapı 2 asıl korumadır: model tutarları toplama uyacak şekilde uydursa bile aynı
+anda TOPKDV denklemini de tutturmak zorunda kalır. İki bağımsız denklem.
+
+**Gerçek fişlerle ölçüm** (gpt-4o):
+
+| Fiş | Önce | Sonra |
+|---|---|---|
+| ŞOK (tablo yok, kalem yolu) | 1 kayıt, 0 kodlu | **2 kayıt, 2 kodlu** — 157,17 (%1 gıda) + 270,25 (%20 temizlik) = 427,42 ✓ |
+| Migros (tablo var) | 1 kayıt, 0 kodlu | 2 kayıt, 1 kodlu — %18 dilimi katalogda olmadığı için kodsuz |
+
+**Bölünmüş parçalarda fallback denenmez.** Normal bir belgede kategori+oran
+katalogda yoksa `diger_giderler` denenir; bölünmüş bir parçada denenmez, doğrudan
+`"Uyarı"` alır. Bilinçli asimetri: bir parçanın yanlış kategoriye yazılması belge
+geneline göre daha kolay gözden kaçar.
+
+Kapatmak için `ayarlar.KARMA_KDV_BOLME = False` — sistem birebir eski davranışa
+döner.
 
 ### temperature = 0
 
