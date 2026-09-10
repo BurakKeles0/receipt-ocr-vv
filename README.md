@@ -17,6 +17,9 @@ olmayan bir masraf kodu uydurması, vergiye giden bir alanda kabul edilemezdi.
 
 ---
 
+> Kararların **gerekçeleri**, ölçüm sonuçları, reddedilen fikirler ve sıradaki
+> iş için: **[KARARLAR.md](KARARLAR.md)**
+
 ## Kurulum
 
 Python 3.13 yeterli. **Zorunlu bağımlılık yok** — kod yalnızca standart
