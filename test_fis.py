@@ -94,6 +94,9 @@ def sahte_saglayici(hatalar=(), icerik=None):
         for mesaj in (govde or {}).get("messages", []):
             if mesaj.get("role") == "system":
                 kayit["_sistem"] = mesaj.get("content")
+            for parca in mesaj.get("content") or []:
+                if isinstance(parca, dict) and parca.get("type") == "image_url":
+                    kayit["_detay"] = parca["image_url"].get("detail")
         cagrilar.append(kayit)
         if kalan:
             kod, mesaj = kalan.pop(0)
@@ -371,8 +374,8 @@ def test_arayuz():
         kontrol("ana sayfa geldi", b'id="birakma"' in sayfa and b'id="gonder"' in sayfa)
         # Arayüz sadeleşti: prompt, sistem mesajı, küçültme/JSON/fiş modu
         # kutucukları kaldırıldı. Hepsi sabit olduğu için geri sızmamalılar.
-        for kalinti in (b'id="prompt"', b'id="kucult"',
-                        b'id="jsonModu"', b'id="fisModu"'):
+        for kalinti in (b'id="prompt"', b'id="kucult"', b'id="jsonModu"',
+                        b'id="fisModu"', b'id="detay"'):
             kontrol(f"kaldırılan alan geri gelmemiş: {kalinti.decode()}",
                     kalinti not in sayfa)
         kontrol("sistem istemi kutusu sayfada", b'id="sistem"' in sayfa)
@@ -454,6 +457,12 @@ def test_arayuz():
         # Hiç gönderilmezse (komut satırı gibi) yine dosyadaki
         kontrol("sistem alanı hiç yoksa dosyadaki istem kullanıldı",
                 "BELGELERİ AYIRMA" in fis_iste({"gorseller": [minik]}))
+
+        # Arayüz artık detay göndermiyor; sunucu "auto"ya düşmeli. low/high
+        # yalnızca okuma kalitesini düşürürdü, OpenAI ölçeklemeyi kendi yapıyor.
+        fis_iste({"gorseller": [minik]})
+        kontrol("detay gönderilmeyince auto kullanıldı",
+                cagrilar[-1].get("_detay") == "auto", cagrilar[-1].get("_detay"))
 
         istek = urllib.request.Request(
             kok + "/api/fis", data=json.dumps({"gorseller": []}).encode(),

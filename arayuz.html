@@ -162,14 +162,6 @@
           <datalist id="modelListesi"></datalist>
         </div>
         <div>
-          <label for="detay">Görsel detayı</label>
-          <select id="detay">
-            <option value="auto">auto</option>
-            <option value="low">low (ucuz)</option>
-            <option value="high">high (detaylı)</option>
-          </select>
-        </div>
-        <div>
           <label for="tip">Masraf tipi</label>
           <select id="tip">
             <option value="P">P — personel</option>
@@ -294,7 +286,9 @@ async function gonder() {
       body: JSON.stringify({
         gorseller: gorseller.map(g => g.dataUri),
         model: $("model").value.trim(),
-        detay: $("detay").value,
+        // Görsel detayı gönderilmiyor: sunucu "auto" kullanıyor. low/high seçmek
+        // yalnızca okuma kalitesini düşürebilirdi, OpenAI ölçeklemeyi zaten
+        // kendi tarafında yapıyor.
         tip: $("tip").value,
         // Boş bırakılırsa sunucu dosyadakini kullanır.
         sistem: $("sistem").value.trim(),
@@ -450,7 +444,7 @@ $("kopyala").onclick = async () => {
 
 /* ---------- Ayarları hatırla + model listesi ---------- */
 
-for (const alan of ["model", "detay", "tip"]) {
+for (const alan of ["model", "tip"]) {
   const kayitli = localStorage.getItem("ayar_" + alan);
   if (kayitli) $(alan).value = kayitli;
   $(alan).addEventListener("change", () => localStorage.setItem("ayar_" + alan, $(alan).value));

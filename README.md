@@ -61,7 +61,10 @@ için terminalde Ctrl+C.
   `fis_kullanici_istemi.txt` dosyalarından okunur, cevap her zaman JSON'dur
 - Sonuç **Liste** (kartlar) ya da **JSON** olarak görüntülenir; JSON indirilebilir
   ve kopyalanabilir
-- Gelişmiş ayarlarda model, görsel detayı, masraf tipi ve **sistem istemi** var.
+- Gelişmiş ayarlarda model, masraf tipi ve **sistem istemi** var. Görsel
+  detayı (`low`/`high`) arayüzden kaldırıldı: `auto` dışındaki değerler
+  yalnızca okuma kalitesini düşürüyordu, ölçeklemeyi OpenAI zaten kendi
+  tarafında yapıyor. Komut satırında `-d` hâlâ var (varsayılan `auto`).
   Sistem istemi kutusu `fis_sistem_istemi.txt` içeriğiyle dolu gelir; üstünde
   oynarsan yalnızca o istek için geçerli olur (kalıcı değişikliği dosyada yap).
   "Dosyadaki hâline döndür" düğmesi kutuyu geri alır. Tarayıcıda saklanmıyor:
