@@ -61,10 +61,7 @@ için terminalde Ctrl+C.
   `fis_kullanici_istemi.txt` dosyalarından okunur, cevap her zaman JSON'dur
 - Sonuç **Liste** (kartlar) ya da **JSON** olarak görüntülenir; JSON indirilebilir
   ve kopyalanabilir
-- Gelişmiş ayarlarda model, masraf tipi ve **sistem istemi** var. Görsel
-  detayı (`low`/`high`) arayüzden kaldırıldı: `auto` dışındaki değerler
-  yalnızca okuma kalitesini düşürüyordu, ölçeklemeyi OpenAI zaten kendi
-  tarafında yapıyor. Komut satırında `-d` hâlâ var (varsayılan `auto`).
+- Gelişmiş ayarlarda model, masraf tipi ve **sistem istemi** var
   Sistem istemi kutusu `fis_sistem_istemi.txt` içeriğiyle dolu gelir; üstünde
   oynarsan yalnızca o istek için geçerli olur (kalıcı değişikliği dosyada yap).
   "Dosyadaki hâline döndür" düğmesi kutuyu geri alır. Tarayıcıda saklanmıyor:
@@ -86,7 +83,6 @@ python fis_oku.py masa.jpg --ham
 |---|---|
 | `-m, --model` | Model adı (varsayılan `gpt-4o`) |
 | `--tip {P,Y}` | Masraf tipi: P personel, Y yönetici (varsayılan `P`) |
-| `-d, --detay` | Görsel analiz detayı: `auto` / `low` / `high` |
 | `-o, --cikti` | Sonucu JSON olarak dosyaya yaz |
 | `--ham` | Özet yerine ham JSON bas |
 
@@ -101,6 +97,10 @@ python gpt_gorsel.py masa.jpg -S fis_sistem_istemi.txt -P fis_kullanici_istemi.t
 `-i` ek görsel, `-s`/`-S` sistem mesajı (metin/dosya), `-P` prompt dosyası,
 `-j/--json` JSON zorla, `-t` temperature, `--max-token`, `-o` çıktı dosyası,
 `--ham` ham API cevabı.
+
+Görsel detayı (`detail`) ayarlanamıyor, `gpt_gorsel.GORSEL_DETAYI` ile sabit
+`auto`: ölçüldüğünde `high` auto'ya göre kazanç sağlamıyor, `low` ise fişteki
+tutar/KDV satırlarını okunamaz hale getiriyordu.
 
 ---
 

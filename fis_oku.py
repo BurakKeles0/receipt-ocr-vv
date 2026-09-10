@@ -48,7 +48,7 @@ def _json_ayikla(ham):
         raise ValueError(f"JSON ayrıştırılamadı: {hata}. Yanıt: {metin[:200]}")
 
 
-def oku(gorsel, api_anahtari=None, model=None, tip=None, detay="auto",
+def oku(gorsel, api_anahtari=None, model=None, tip=None,
         alanlar=None, ayrinti=False, sistem=None):
     """Bir görseldeki tüm fişleri okuyup masraf kayıtları döndürür.
 
@@ -78,7 +78,6 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None, detay="auto",
         model=model,
         prompt=gpt_gorsel._dosya_oku(KULLANICI_ISTEMI),
         gorseller=[gorsel],
-        detay=detay,
         sistem=sistem if sistem else gpt_gorsel._dosya_oku(SISTEM_ISTEMI),
         json_modu=True,
     )
@@ -134,8 +133,6 @@ def main():
     parser.add_argument("--tip", default=ayarlar.VARSAYILAN_TIP, choices=["P", "Y"],
                         help=f"Masraf tipi: P personel, Y yönetici "
                              f"(varsayılan: {ayarlar.VARSAYILAN_TIP})")
-    parser.add_argument("-d", "--detay", choices=["auto", "low", "high"], default="auto",
-                        help="Görsel analiz detayı (varsayılan: auto)")
     parser.add_argument("-o", "--cikti", metavar="DOSYA", help="Sonucu JSON olarak bu dosyaya yaz")
     parser.add_argument("--ham", action="store_true",
                         help="Sonucu ham JSON olarak ekrana bas (özet yerine)")
@@ -143,8 +140,7 @@ def main():
 
     print(f"[{arg.model}] okunuyor...", file=sys.stderr)
     try:
-        sonuc, ek = oku(arg.gorsel, model=arg.model, tip=arg.tip,
-                        detay=arg.detay, ayrinti=True)
+        sonuc, ek = oku(arg.gorsel, model=arg.model, tip=arg.tip, ayrinti=True)
     except gpt_gorsel.ApiHatasi as hata:
         sys.exit(f"API HATASI ({hata.kod}): {hata.mesaj}")
     except (ValueError, FileNotFoundError) as hata:

@@ -458,10 +458,14 @@ def test_arayuz():
         kontrol("sistem alanı hiç yoksa dosyadaki istem kullanıldı",
                 "BELGELERİ AYIRMA" in fis_iste({"gorseller": [minik]}))
 
-        # Arayüz artık detay göndermiyor; sunucu "auto"ya düşmeli. low/high
-        # yalnızca okuma kalitesini düşürürdü, OpenAI ölçeklemeyi kendi yapıyor.
+        # Görsel detayı artık ayarlanabilir değil: tek kaynak GORSEL_DETAYI.
+        # İstemci ne gönderirse göndersin sabit değer gitmeli.
         fis_iste({"gorseller": [minik]})
-        kontrol("detay gönderilmeyince auto kullanıldı",
+        kontrol("detay sabit auto gidiyor",
+                cagrilar[-1].get("_detay") == gpt_gorsel.GORSEL_DETAYI == "auto",
+                cagrilar[-1].get("_detay"))
+        fis_iste({"gorseller": [minik], "detay": "low"})
+        kontrol("istemci low dese bile yok sayılıyor",
                 cagrilar[-1].get("_detay") == "auto", cagrilar[-1].get("_detay"))
 
         istek = urllib.request.Request(

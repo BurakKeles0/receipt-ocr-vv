@@ -123,7 +123,6 @@ class Sunucu(BaseHTTPRequestHandler):
                 model=model,
                 prompt=prompt,
                 gorseller=gorseller,
-                detay=istek.get("detay") or "auto",
                 sistem=(istek.get("sistem") or "").strip() or None,
                 json_modu=bool(istek.get("json_modu")),
             )
@@ -152,7 +151,7 @@ class Sunucu(BaseHTTPRequestHandler):
         try:
             sonuc, ek = fis_oku.oku(
                 gorseller[0], api_anahtari=API_ANAHTARI, model=model,
-                tip=istek.get("tip"), detay=istek.get("detay") or "auto",
+                tip=istek.get("tip"),
                 sistem=(istek.get("sistem") or "").strip() or None,
                 ayrinti=True)
         except cekirdek.ApiHatasi as hata:

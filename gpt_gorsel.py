@@ -44,6 +44,16 @@ EXIF_DUZELT = True
 # anlayip parametreyi dusuruyor.)
 VARSAYILAN_SICAKLIK = 0
 
+# OpenAI'nin "detail" parametresi. Ayarlanabilir yapılmadı, çünkü üç değerden
+# ikisi ya nötr ya zararlı (ÖLÇÜLDÜ):
+#   auto -> büyük görsellerde zaten high gibi davranıyor (aynı fotoğrafta
+#           auto ve high ikisi de 784 token)
+#   high -> auto'ya göre kazanç yok
+#   low  -> görsel tek 512x512 küçük resme iniyor; token düşer ama fişteki
+#           tutar/KDV satırları okunamaz hale gelir. Yanlış vergi verisi
+#           üretmektense token ödemeyi tercih ediyoruz.
+GORSEL_DETAYI = "auto"
+
 
 class ApiHatasi(Exception):
     def __init__(self, kod, mesaj):
@@ -234,13 +244,13 @@ def _govde_uyarla(govde, hata_mesaji):
     return None
 
 
-def sor(api_anahtari, model, prompt, gorseller, detay="auto", sistem=None,
+def sor(api_anahtari, model, prompt, gorseller, sistem=None,
         max_token=None, sicaklik=VARSAYILAN_SICAKLIK, json_modu=False):
     icerik = [{"type": "text", "text": prompt}]
     for gorsel in gorseller:
         icerik.append({
             "type": "image_url",
-            "image_url": {"url": gorseli_data_uri_yap(gorsel), "detail": detay},
+            "image_url": {"url": gorseli_data_uri_yap(gorsel), "detail": GORSEL_DETAYI},
         })
 
     mesajlar = []
@@ -294,8 +304,6 @@ def argumanlari_oku():
                         help="Prompt'u bu dosyadan oku (örn. fis_kullanici_istemi.txt)")
     parser.add_argument("-j", "--json", action="store_true",
                         help="Modeli geçerli JSON döndürmeye zorla")
-    parser.add_argument("-d", "--detay", choices=["auto", "low", "high"], default="auto",
-                        help="Görsel analiz detayı (varsayılan: auto)")
     parser.add_argument("-t", "--sicaklik", type=float, default=VARSAYILAN_SICAKLIK,
                         help=f"temperature değeri (varsayılan: {VARSAYILAN_SICAKLIK})")
     parser.add_argument("--max-token", type=int, help="Üretilecek maksimum token")
@@ -343,7 +351,6 @@ def main():
             model=arg.model,
             prompt=prompt,
             gorseller=gorseller,
-            detay=arg.detay,
             sistem=sistem,
             max_token=arg.max_token,
             sicaklik=arg.sicaklik,
