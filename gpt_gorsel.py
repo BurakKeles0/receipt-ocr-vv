@@ -133,6 +133,16 @@ BOLME_SERIT_ORANI = 0.5
 # İnce parça bölmeyi TÜMDEN iptal ediyor, yalnızca o parçayı atmıyor: uzun
 # ince bir fiş atılsaydı hiçbir parçaya girmeden sessizce kaybolurdu.
 BOLME_MIN_SERIT_ORANI = 0.1
+# Parça sınırı: blok kenarından dışarı doğru, zayıf metinden geçerek GERÇEK
+# MASAYA kadar uzatılır (profil değeri bu eşiğin altına inene kadar). Fişin
+# seyrek kenar sütunları — sağa yaslı tutarlar, soldaki barkod ve adet
+# satırları — BOLME_BOS_ESIGI'nin altında kalıp masa sayılabiliyor; sabit pay
+# bunu her zaman karşılamıyordu. ÖLÇÜLDÜ (14 yeni fotoğraf, üç kesim): (12)
+# ÇAĞRI'nın tutar sütunu ve tablonun KDV dahil sütunu, (12) AXİS'in sol 2-3
+# karakteri, (18) AXİS tutarlarının son hanesi. Masa 1-8, fişin seyrek kenarı
+# 13-25 değer veriyor. Uzatma ve pay komşu bloğa olan boşluğun ortasını
+# geçmez: bir parça hiçbir zaman komşusunun metnini almaz.
+BOLME_MASA_ESIGI = 10
 BOLME_AZAMI_PARCA = 6       # daha fazlası şüpheli; bölme yapılmaz
 BOLME_PAY_ORANI = 0.01      # her parçanın etrafında bırakılan pay
 KUCUK_RESIM_KENARI = 480    # arayüzdeki parça önizlemesinin uzun kenarı (px)
@@ -420,6 +430,31 @@ def _bolme_ekseni(sutunlar, satirlar):
     return eksen, bloklar, f"{len(bloklar)} parçaya bölündü"
 
 
+def _parca_kutulari(eksen, bloklar, profil, oran, genislik, yukseklik):
+    """Blokları gerçek piksel kutularına çevirir: [(x0, y0, x1, y1), ...].
+
+    Her blok fişin seyrek kenar metninden geçerek gerçek masaya kadar
+    uzatılır (bkz. BOLME_MASA_ESIGI), sonra pay eklenir. Ne uzatma ne pay
+    komşu bloğa olan boşluğun ortasını geçer. Görsele değil profile baktığı
+    için gerçek fotoğrafların profilleriyle test ediliyor.
+    """
+    boy = genislik if eksen == "x" else yukseklik
+    pay = int(BOLME_PAY_ORANI * boy)
+    son = len(profil) - 1
+    kutular = []
+    for i, (a, b) in enumerate(bloklar):
+        sol = 0 if i == 0 else (bloklar[i - 1][1] + a) // 2 + 1
+        sag = son if i == len(bloklar) - 1 else (b + bloklar[i + 1][0]) // 2
+        while a > sol and profil[a - 1] > BOLME_MASA_ESIGI:
+            a -= 1
+        while b < sag and profil[b + 1] > BOLME_MASA_ESIGI:
+            b += 1
+        bas = max(0, int(sol / oran), int(a / oran) - pay)
+        bit = min(boy, int((sag + 1) / oran), int((b + 1) / oran) + pay)
+        kutular.append((bas, 0, bit, yukseklik) if eksen == "x" else (0, bas, genislik, bit))
+    return kutular
+
+
 def belgelere_bol(bayt, mime):
     """Görseli belge belge keser. ([(bayt, mime), ...], not) döner.
 
@@ -443,16 +478,9 @@ def belgelere_bol(bayt, mime):
         if eksen is None:
             return tek, notu
 
+        profil = sutunlar if eksen == "x" else satirlar
         parcalar = []
-        for a, b in bloklar:
-            if eksen == "x":
-                pay = int(BOLME_PAY_ORANI * im.width)
-                kutu = (max(0, int(a / oran) - pay), 0,
-                        min(im.width, int(b / oran) + pay), im.height)
-            else:
-                pay = int(BOLME_PAY_ORANI * im.height)
-                kutu = (0, max(0, int(a / oran) - pay),
-                        im.width, min(im.height, int(b / oran) + pay))
+        for kutu in _parca_kutulari(eksen, bloklar, profil, oran, im.width, im.height):
             tampon = io.BytesIO()
             im.crop(kutu).convert("RGB").save(tampon, "JPEG", quality=95)
             # Tek fişlik parçada kırpma yeniden işe yarıyor; çok fişli karede

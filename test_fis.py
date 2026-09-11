@@ -607,6 +607,37 @@ def test_bolme():
         kontrol(f"profil: {f['aciklama'][:48]} -> {f['karar']} parça",
                 n == f["karar"], (f["ad"], n, notu))
 
+    # 8b) KESİM ÇİZGİSİ GERÇEK MASAYA (BOLME_MASA_ESIGI). Blok kenarı fişin
+    #     seyrek kenar metninde (sağa yaslı tutarlar, soldaki adet satırları)
+    #     bitebiliyor; parça oradan masaya kadar uzatılıyor, komşu bloğa olan
+    #     boşluğun ortasını geçmeden.
+    p = [0] * 20 + [60] * 40 + [15] * 20 + [0] * 30 + [60] * 40 + [0] * 20
+    bl = gpt_gorsel._bloklar(p)
+    kontrol("(öncül) zayıf kenar metni bloğun dışında kalıyor", bl == [(20, 59), (110, 149)], bl)
+    k = gpt_gorsel._parca_kutulari("x", bl, p, 1.0, len(p), 100)
+    kontrol("parça sınırı zayıf metinden geçip masaya uzanıyor", k[0][2] >= 80, k)
+    dolu = [0] * 20 + [60] * 40 + [15] * 50 + [60] * 40 + [0] * 20
+    bl = gpt_gorsel._bloklar(dolu)
+    k = gpt_gorsel._parca_kutulari("x", bl, dolu, 1.0, len(dolu), 100)
+    kontrol("boşluk baştan sona zayıf metinse iki parça ortada buluşuyor, üst üste binmiyor",
+            len(k) == 2 and k[0][2] <= k[1][0], k)
+
+    # Gerçek fotoğraflarda kesilen üç kenar (14 yeni fotoğraf, KARARLAR §5e).
+    # Sayılar gerçek piksel: tutar sütununun sağ kenarı, tablonun başladığı yer.
+    def kutular(ad):
+        f = next(v for v in fikstur["vakalar"] if v["ad"] == ad)
+        s_, r_ = list(base64.b64decode(f["sutunlar"])), list(base64.b64decode(f["satirlar"]))
+        eksen, bl_, _ = gpt_gorsel._bolme_ekseni(s_, r_)
+        oran = min(gpt_gorsel.KIRPMA_TESPIT_KENARI / max(f["boyut"]), 1.0)
+        return gpt_gorsel._parca_kutulari(eksen, bl_, s_ if eksen == "x" else r_, oran, *f["boyut"])
+    k12, k18 = kutular("Image (12).jpg"), kutular("Image (18).jpg")
+    kontrol("(12) ÇAĞRI parçası sağdaki tutar sütununu içeriyor (eskiden x 1141'de kesiliyordu)",
+            k12[1][2] >= 1296, k12[1])
+    kontrol("(12) AXİS parçası soldaki barkod/adet sütununu içeriyor (eskiden x 1632'den başlıyordu)",
+            k12[2][0] <= 1600, k12[2])
+    kontrol("(18) AXİS parçası tutarların son hanesini içeriyor (eskiden x 791'de bitiyordu)",
+            k18[0][2] >= 806, k18[0])
+
     # 9) UÇTAN UCA (fis_oku.oku, sahte sağlayıcı). Çok fişli fotoğraf TEK
     #    istekte parça sayısı kadar görsel olarak gidiyor; tek fişli
     #    fotoğrafın isteği bölmeden öncekiyle birebir aynı.
