@@ -33,7 +33,7 @@ Sunucular farklı portlarda: `main` 8765, `deneme` 8790 (`--port` ile).
 
 Son iş: çok fişli fotoğrafı belge belge bölme (§5d), üç commit —
 `19156e8` motor, `8a148d8` bağlantı + istem, `34044b4` arayüz — ve bu kayıt.
-**Henüz push edilmedi** (`d9540f5`'ten beri hiçbiri).
+**Push edildi** (`origin/deneme`, 2026-09-11). `main`'e birleştirilmedi (§7).
 
 ---
 
