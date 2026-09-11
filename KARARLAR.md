@@ -33,7 +33,10 @@ Sunucular farklı portlarda: `main` 8765, `deneme` 8790 (`--port` ile).
 
 Son iş: çok fişli fotoğrafı belge belge bölme (§5d), üç commit —
 `19156e8` motor, `8a148d8` bağlantı + istem, `34044b4` arayüz — ve bu kayıt.
-**Push edildi** (`origin/deneme`, 2026-09-11). `main`'e birleştirilmedi (§7).
+Ardından ikinci tur (14 yeni fotoğraf, §5e) ve iki düzeltme: `98f32c5` Kapı 3'te
+bölme iptali, ardından kesim çizgisinin gerçek masaya taşınması ve bu kayıt.
+`c38cfbe`'ye kadar push edildi; sonrası **henüz push edilmedi**. `main`'e
+birleştirilmedi (§7).
 
 ---
 
@@ -138,7 +141,7 @@ yazıyordu (757,99 − 68,91 = 689,08).
 |---|---|---|
 | 1 — Para | Σ parça tutarı == belge toplamı | Bölme iptal |
 | 2 — KDV | Σ parça KDV'si == belge TOPKDV'si | Bölme iptal (istisna var) |
-| 3 — Parça | parça KDV'si oranına uyuyor mu | Bölme korunur, o parça "Uyarı" |
+| 3 — Parça | parça KDV'si oranına uyuyor mu | **Bölme iptal** (§5e; eskiden bölme korunuyor, yalnızca o parça "Uyarı" alıyordu) |
 
 Kapı 2 asıl korumadır: model tutarları toplama uyacak şekilde uydursa bile aynı
 anda TOPKDV denklemini de tutturmak zorunda. **İki bağımsız denklem.**
@@ -486,6 +489,100 @@ Gerçek küçük resimlerle tarayıcıda denendi.
 **Her yeni testin, düzeltmesi geri alınınca ya da kaynağı mutasyona
 uğratılınca düştüğü doğrulandı** (16 deneme, hiçbiri kör değil).
 
+## 5e. İkinci tur: 14 yeni fotoğraf ve iki düzeltme
+
+Kullanıcı 14 yeni fotoğraf çekti: üç fiş (ÇAĞRI, AXİS ECZANESİ, MACROCENTER),
+koyu ve beyaz masa, yan yatık dizilim, birbirine değen ve üst üste binen fişler,
+metinli dağınıklık (diyagram kâğıdı, kılavuz), kadrajda el. İlk 9 fotoğrafa
+bakılarak seçilen eşiklerin dış-örneklem sınavı buydu.
+
+### Sonuç (gpt-4o, 14 çağrı, $0,27)
+
+| | |
+|---|---|
+| Toplamı doğru okunan belge | **36/36** — uydurma 0, eksik 0 |
+| Kırılımı ve kodu tam doğru | 10/36 (ÇAĞRI 6/12, MACROCENTER 3/12, AXİS 1/12) |
+| "Uyarı" ile incelemeye düşen | 24 |
+| Kapıları geçip yanlış kodlanan | 2 (aşağıda: Kapı 3 açığı) |
+
+Belgeyi bulma ve toplamını okuma çözüldü; darboğaz artık karma KDV kırılımı.
+
+### Bölme: 14'te 11 doğru sayı, ama üç kesim
+
+Birbirine değen fişler (9) ve yan yatık dizilim (10, 22) doğru bölündü.
+Sayısı yanlış olanlar: (12) diyagram kâğıdı ayrı bir parça oldu; (14) ince bir
+blok — AXİS'in tutar sütunu — bölmeyi iptal etti (fişin ikiye kesilmesini
+önledi); (15) üst üste binen AXİS ile ÇAĞRI tek parçada kaldı.
+
+Sayıya bakmak yetmedi. Parça kenarları tek tek ölçülünce (kenardan masaya kadar
+zayıf metin kalıyor mu) üç **kesim** çıktı: (12) ÇAĞRI'nın tutar sütunu ve
+tablonun KDV dahil sütunu, (12) AXİS'in sol 2-3 karakteri, (18) AXİS
+tutarlarının son hanesi. Sebep: fişin seyrek kenar sütunları (profil değeri
+13-25) mutlak eşiğin (20) altında kalıp masa sayılıyordu; (12)'de kırpma
+dağınıklık yüzünden atlandığı için profil bütün karenin yüksekliğine göre
+ortalanıyordu. Kapılar üçünü de yakaladı, hiçbiri yanlış koda dönüşmedi.
+
+**Düzeltme:** kesim çizgisi artık blok kenarında değil, zayıf metinden geçip
+gerçek masaya ulaşılan yerde (`BOLME_MASA_ESIGI = 10`; masa 1-8 değer veriyor).
+Uzatma ve pay komşu bloğa olan boşluğun ortasını geçmiyor. Hangi fotoğrafın
+kaç parçaya bölüneceği değişmiyor. (12) ÇAĞRI parçası 486 → 692 px, (18) AXİS
+594 → 632 px; üç kesim de kapandı (gözle doğrulandı).
+
+### Kapı 3 açığı: kısmi bölmeye güvenilmiyor
+
+ÇAĞRI'nın tablosu dört sütunlu: oran · KDV hariç · KDV · KDV dahil. (9) ve
+(13)'te model KDV **hariç** sütunu (549,32) alıp %20'yi toplam tutsun diye
+geriye hesapladı (7,49). KDV sütunu doğru okunduğu için Kapı 2 geçti; %1'de KDV
+hariç ile dahil arasındaki fark Kapı 3'ün toleransına sığdı. Sonuç: %1 kaydı
+**549,32 ile uyarısız kodlandı** (doğrusu 554,81), yalnızca %20 parçası
+"Uyarı" aldı.
+
+Gözlenen **beş** kısmi bölmenin (bir parça Kapı 3'ten düşüp kardeşi kodlu
+kalan) **beşinde de** kodlu kardeş yanlıştı: MACROCENTER 206,00 (ilk tur),
+ÇAĞRI 549,32 (iki kez), yan yatık ölçümde ÇAĞRI 49,90 ve MACROCENTER 314,97.
+Geriye hesaplanan bir dilim, kardeşinin tutarını da güvenilmez yapıyor.
+
+**Düzeltme (`98f32c5`):** KDV'si okunmuş bir parça oranına uymuyorsa bütün
+bölme iptal, belge tek "Uyarı" kaydına dönüyor. Türetilmiş KDV, %18 ya da
+katalogda karşılığı olmayan oran bölmeyi iptal etmez; orada kırılım doğru,
+yalnızca kod yok. Bu, ilk planda onaylanan "bölme korunur, o parça Uyarı"
+davranışını değiştirdi; kullanıcı onayladı.
+
+### Kırılım hataları, fiş fiş
+
+- **MACROCENTER:** iki özdeş 239,95 kaleminden biri atlanıyor (üç koşuda da
+  1.098,11). Python kalemleri kendisi topladığı için Kapı 1 yakalıyor.
+- **AXİS:** soluk basılmış PAROL satırı (736,12) atlanıyor; birim fiyat satırları
+  ("3Adt X *360,00") kalem sanılıyor; ürün adındaki "%1 40g" oran sanılıyor; bir
+  koşuda olmayan bir %8 uyduruldu. Hepsi kapılarda yakalandı.
+- **ÇAĞRI:** yukarıdaki dört sütunlu tablo.
+
+### Yan yatık dizilen fişler dikleştirilmiyor
+
+EXIF yalnızca telefonun tutuluş yönünü düzeltiyor; masada yan yatan fiş modele
+yan yatık gidiyor. Yan yatık iki fotoğrafta (10, 22) toplamların 6'sı da doğru
+ama kırılım 0/6. Aynı parçalar elle dikleştirilip yeniden okutuldu (6 çağrı,
+$0,12):
+
+| (10) ve (22) | Kırılım + kod tam |
+|---|---|
+| Yan yatık (iki koşu) | **0/12** |
+| Dikleştirilmiş (iki koşu) | **3/12** |
+
+Hata türü de değişiyor: yan yatıkta model olmayan tablolar uyduruyor ve son
+kalemi dilim toplamı sanıyor; dikleştirilince hatalar dik fotoğraflardakilerle
+aynı (soluk satır, tekrar eden kalem). Örnek küçük (iki fotoğraf) ama yön
+tutarlı. **Açık sorun yön:** bu iki fotoğrafta saat yönünün tersine çevirmek
+doğruydu, ama genelde iki yön de mümkün ve yanlış tahmin yazıyı baş aşağı yapar
+— bu da yan yatıktan kötü. Henüz yapılmadı (§7).
+
+### Testler
+
+244 → 267 kontrol. Fikstüre 14 yeni fotoğrafın profili eklendi (23 gerçek + 4
+sentetik); (12) ve (18)'deki üç kesimin kapandığı gerçek profillerle sınanıyor.
+Gerçek ÇAĞRI cevabı Kapı 3 fikstürü oldu. İki düzeltmenin testleri de düzeltme
+kapatılınca düşüyor.
+
 ---
 
 ## 6. Bilinen sınırlar
@@ -502,6 +599,9 @@ Bilinen durumlar:
 - **Fişinden ayrı parçaya düşen POS slibi hiç test edilmedi** — 9 fotoğrafın
   hiçbirinde slip fişinden ayrı düşmedi. İstemde tek kayıt kuralı var.
 - Çok fişli fotoğraf birkaç saniye daha yavaş (görsel tokenı artıyor).
+- **Yan yatık dizilmiş fişler** (satır ekseninde bölünenler) modele yan yatık
+  gidiyor, parça dikleştirilmiyor. İkinci turda kırılım 12'de 0, aynı parçalar
+  dikleştirilince 12'de 3 (§5e).
 
 **Daha yüksek çözünürlüklü çekmek çözmez** (2048 sınırı zaten devrede); kadraj
 çözer. Fişleri tek tek çekmek hâlâ en güvenilir yol (§5c: 4/4).
@@ -545,6 +645,19 @@ edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
 `test_bolme_profilleri.json`'a yeni vaka eklemek ücretsiz: fotoğrafın profili
 çıkarılıp beklenen kararla yazılıyor, fotoğrafın kendisi depoya girmiyor.
 
+### İkinci turun açık bıraktıkları (§5e)
+
+- **Yan yatık parçaları dikleştirmek.** Ölçüm yönü gösteriyor (0/12 → 3/12);
+  çözülmesi gereken yön tespiti. Seçenekler: fişleri dik dizmek (kodsuz),
+  satır ekseninde bölünen parçalar için düşük detaylı ucuz bir yön sorusu, ya
+  da arayüzde elle döndürme.
+- **İstem:** dört sütunlu tablo düzeni; "aynı tutar iki kez geçebilir, atlama";
+  "3Adt X *360,00 birim fiyattır"; "toplam tutmuyorsa dilim uydurma" (şimdiki
+  "geri dön ve düzelt" kuralı geriye hesaplamayı teşvik ediyor). Ölçüm ister.
+- **İnce bloğu komşusuna katmak:** (14)'te bölmeyi iptal eden ince blok AXİS'in
+  tutar sütunuydu; en yakın komşusuna katılsaydı iki fiş doğru ayrılırdı.
+- Üst üste binen fişler (15) profille ayrılamıyor.
+
 ### Daha küçük açık işler
 
 - **`main` dalında commit edilmemiş değişiklik var**: `GORSEL_DETAYI = "high"`
@@ -573,7 +686,7 @@ edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
 - **Varsayılanlar sorulmadan değiştirilmiyor.** Ölçüm sunulur, kararı kullanıcı
   verir. (Model varsayılanı bir kez habersiz değiştirildi, geri alındı.)
 - **Testler ücretsiz/ücretli ayrımıyla.** `python test_fis.py` sahte sağlayıcıyla
-  çalışır, API'ye hiç istek gitmez — şu an **244 kontrol**. Gerçek fişler
+  çalışır, API'ye hiç istek gitmez — şu an **267 kontrol**. Gerçek fişler
   `--gorsel` ile, her görsel bir API çağrısı.
 - Her düzeltme için gerileme testi yazılıyor; gerekçe koda yorum olarak
   düşülüyor ki altı ay sonra "bu eşik neden böyle" sorusunun cevabı orada olsun.
@@ -602,3 +715,8 @@ edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
 - **Ücretsiz kısım önce doğrulanıyor.** Parçalar kontak sayfalarında gözle
   incelenmeden API'ye para harcanmadı; yeni istem paragrafı da commit'ten önce
   ölçüldü.
+- **Kısmi sonuca güvenilmiyor.** Bir bölmenin bir parçası tutarsızsa kardeşleri
+  de geriye hesaplamayla üretilmiş olabilir: gözlenen beş kısmi bölmenin beşinde
+  kodlu kardeş yanlıştı.
+- **Parça sınırları sayıyla değil kenarla doğrulanıyor.** İkinci turda sayılar
+  14'te 11 doğruydu; kenarlar tek tek ölçülünce üç kesim çıktı.

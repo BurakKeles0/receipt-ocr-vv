@@ -272,7 +272,7 @@ sabit adlı bir `gorunum` paketi gönderir. Bölünen fotoğrafın parça
 | `fis_kullanici_istemi.txt` | Kullanıcı istemi + 22 kategori listesi |
 | `fis_sema.json` | Yapılandırılmış çıktı şeması (ileride kullanmak için) |
 | `test_fis.py` | Test paketi |
-| `test_bolme_profilleri.json` | Bölme kuralının gerileme fikstürü: 9 gerçek fotoğrafın metin profilleri |
+| `test_bolme_profilleri.json` | Bölme kuralının gerileme fikstürü: 23 gerçek fotoğrafın metin profilleri |
 | `data/Masraf Listesi.xlsx` | Masraf kodu kataloğu (151 satır) |
 
 `katalog.py` ve `metin.py`, OCR projesinden (`PycharmProjects/OCR`) neredeyse
@@ -341,7 +341,7 @@ gerekiyor.
 |---|---|---|
 | 1 — Para bütünlüğü | Σ parça tutarı == belge toplamı | Bölme iptal, tek "Uyarı" |
 | 2 — KDV bütünlüğü | Σ parça KDV'si == belge TOPKDV'si | Bölme iptal (istisna aşağıda) |
-| 3 — Parça bazlı | parça KDV'si oranına uyuyor mu | Bölme korunur, o parça "Uyarı" |
+| 3 — Parça bazlı | parça KDV'si oranına uyuyor mu | Bütün bölme iptal (aşağıda) |
 
 Kapı 2 asıl korumadır: model tutarları toplama uyacak şekilde uydursa bile aynı
 anda TOPKDV denklemini de tutturmak zorunda kalır. İki bağımsız denklem.
@@ -353,6 +353,15 @@ uyuşmazlık, kırılımın değil TOPKDV'nin yanlış okunduğuna işaret eder;
 korunur ve uyarı yazılır. Ölçüldü: KOTON fişinde kırılım (%10 → 749,99/68,18 ve
 %20 → 8,00/1,33) kusursuzken model belge TOPKDV'sini 68,18 okuyordu ve Kapı 2
 mükemmel bir bölmeyi iptal ediyordu.
+
+**Kapı 3 bütün bölmeyi iptal eder.** Bir parçanın okunan KDV'si oranına
+uymuyorsa yalnızca o parça değil, bütün bölme düşer ve belge tek "Uyarı"
+kaydına döner. Model okuyamadığı dilimi toplam tutsun diye geriye hesaplıyor;
+bu, kardeş parçanın tutarını da güvenilmez yapıyor. Ölçüldü: gözlenen beş kısmi
+bölmenin beşinde kodlu kardeş yanlıştı — örneğin ÇAĞRI fişinde dört sütunlu
+tablodan KDV hariç sütun alınıp %1 kaydı 549,32 (doğrusu 554,81) ile uyarısız
+kodlanıyordu. KDV'si türetilmiş parçalar ve %18 gibi katalogda karşılığı
+olmayan oranlar bölmeyi iptal etmez.
 
 **Kapı 2'nin toleransı dar: 0,10 TL.** Bir ara türetilmiş KDV için 0,50'ye
 gevşetilmişti — gerekçe, fişin TOPKDV'sinin satır satır yuvarlanarak
@@ -468,7 +477,10 @@ maske). Kural bilerek temkinli: yan yana dizilmiş, arası boş fişleri böler;
 tek bir fişi bantlarına ya da sütunlarına ayırmaz; belirsizse (ızgara, 6'dan
 fazla parça, fiş olamayacak kadar ince parça) **hiç bölmez** — o zaman boru
 hattı birebir eskisi gibi. 9 gerçek fotoğrafın 8'inde doğru bölüyor, tek fişli
-hiçbir fotoğrafı bölmüyor. Bölünen her parça ayrıca kırpılıyor.
+hiçbir fotoğrafı bölmüyor; ikinci turda 14 yeni fotoğrafın 11'inde doğru.
+Kesim çizgisi bloğun kenarında değil gerçek masada: fişin seyrek kenarı (sağa
+yaslı tutarlar, soldaki adet satırları) parçanın içinde kalıyor. Bölünen her
+parça ayrıca kırpılıyor.
 
 **Tek fişli fotoğrafta hiçbir şey değişmez:** istek bölmeden öncekiyle birebir
 aynı (testle kilitli). Çok fişli fotoğraf birkaç saniye daha yavaş.
@@ -529,7 +541,7 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **244 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+gitmez. Şu an **267 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
 katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
 biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
 **çok fişli fotoğrafı bölme** (9 gerçek fotoğrafın profilleriyle — fotoğrafsız
@@ -559,6 +571,9 @@ ekleyebilirsiniz.
   eskisi gibi düşük çözünürlükte okunur; ızgara düzeni hiç bölünmez. Bölme
   eşikleri 9 fotoğrafa göre seçildi. En güvenilir yol hâlâ fişleri tek tek
   çekmek.
+- **Yan yatık dizilmiş fişler** modele yan yatık gider, parça dikleştirilmez.
+  Kırılım okuması belirgin şekilde bozuluyor (ölçüm: KARARLAR §5e); fişleri
+  yazı dik okunacak şekilde dizmek şimdilik en iyi yol.
 - **Fiş modunda tek seferde bir fotoğraf** işlenir (içinde birden çok fiş
   olabilir). Birden fazla fotoğrafı tek isteğe koymak "hangi fiş hangi
   fotoğraftaydı" bilgisini kaybettirirdi.
