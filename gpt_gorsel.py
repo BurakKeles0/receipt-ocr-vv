@@ -44,6 +44,22 @@ EXIF_DUZELT = True
 # anlayip parametreyi dusuruyor.)
 VARSAYILAN_SICAKLIK = 0
 
+# Uretilecek azami token. Bu bir TAVAN, hedef degil.
+#
+# Neden var (OLCULDU, gercek fotografta): model tekrara girip
+#     "338.06": 1, "338.06": 1, "338.06": 1, ...
+# satirini kendi cikis tavanina dayanana kadar uretti -> 16.384 token.
+# Tek cagri $0,17 tuttu, yani o turdaki 8 fotografin TOPLAMINDAN pahali;
+# ustelik cevap JSON olarak ayristirilamadigi icin fotografin tamami kayboldu.
+# Ustte bir sinir olmadan bu her istekte tekrarlanabilir.
+#
+# 4000 comert: 9 gercek fotografta olculen en yuksek cikis 927 token'di,
+# yani normal bir cevabin ~4 kati. Amac dogru cevaplari kesmek degil,
+# kacak uretimi durdurmak.
+#
+# None -> bu varsayilan kullanilir.  0 -> sinir yok (--max-token 0).
+VARSAYILAN_MAX_TOKEN = 4000
+
 # OpenAI'nin "detail" parametresi. Ayarlanabilir yapılmadı, çünkü üç değerden
 # ikisi ya nötr ya zararlı (ÖLÇÜLDÜ):
 #   auto -> büyük görsellerde zaten high gibi davranıyor (aynı fotoğrafta
@@ -394,8 +410,12 @@ def sor(api_anahtari, model, prompt, gorseller, sistem=None,
     govde = {"model": model, "messages": mesajlar}
     if sicaklik is not None:
         govde["temperature"] = sicaklik
-    if max_token is not None:
-        govde["max_tokens"] = max_token
+    # None = varsayılan tavan, 0 = sınır yok. Tavanı bilerek her zaman
+    # koyuyoruz: sınırsız bırakınca kaçak üretim modelin çıkış tavanına kadar
+    # gidiyor (bkz. VARSAYILAN_MAX_TOKEN).
+    tavan = VARSAYILAN_MAX_TOKEN if max_token is None else max_token
+    if tavan:
+        govde["max_tokens"] = tavan
     if json_modu:
         govde["response_format"] = {"type": "json_object"}
 

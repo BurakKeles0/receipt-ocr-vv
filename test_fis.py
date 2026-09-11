@@ -82,7 +82,7 @@ SAHTE_CEVAP = {
 }
 
 
-def sahte_saglayici(hatalar=(), icerik=None):
+def sahte_saglayici(hatalar=(), icerik=None, bitis=None):
     """Sırayla verilen hataları fırlatan, sonra sabit cevap dönen transport."""
     cagrilar = []
     kalan = list(hatalar)
@@ -101,10 +101,13 @@ def sahte_saglayici(hatalar=(), icerik=None):
         if kalan:
             kod, mesaj = kalan.pop(0)
             raise gpt_gorsel.ApiHatasi(kod, mesaj)
+        secim = {"message": {"content":
+            icerik if icerik is not None else json.dumps(SAHTE_CEVAP)}}
+        if bitis:
+            secim["finish_reason"] = bitis      # "length" = tavanda kesildi
         return {
             "model": (govde or {}).get("model"),
-            "choices": [{"message": {"content":
-                icerik if icerik is not None else json.dumps(SAHTE_CEVAP)}}],
+            "choices": [secim],
             "usage": {"prompt_tokens": 800, "completion_tokens": 120},
         }
     return sahte, cagrilar
@@ -218,7 +221,8 @@ def test_cikti_bicimi():
             list(kayitlar[0]))
 
     # Ekran görünümü sabit 12 alanı taşımalı (config ne olursa olsun).
-    beklenen = ["index", "part", "partCount", "position", "supplier",
+    # "position" burada YOK: konum artık modelden istenmiyor (çıkış tokeni).
+    beklenen = ["index", "part", "partCount", "supplier",
                 "expenseCode", "expenseDescription", "date", "totalAmount",
                 "vatAmount", "vatRate", "category", "confidence", "warnings"]
 
@@ -294,6 +298,21 @@ def test_istek():
                 cagrilar[0].get("response_format") == {"type": "json_object"})
         kontrol("temperature=0 varsayılan", cagrilar[0].get("temperature") == 0,
                 cagrilar[0].get("temperature"))
+
+        # Çıkış tavanı: sınırsız bırakılınca model tekrara girip kendi
+        # tavanına kadar üretiyor (ÖLÇÜLDÜ: 16.384 token, tek çağrı $0,17).
+        kontrol("max_tokens tavanı varsayılan olarak konuyor",
+                cagrilar[0].get("max_tokens") == gpt_gorsel.VARSAYILAN_MAX_TOKEN,
+                cagrilar[0].get("max_tokens"))
+        gpt_gorsel.sor("k", "gpt-4o", "oku", [], max_token=123)
+        kontrol("verilen max_token varsayılanı eziyor",
+                cagrilar[-1].get("max_tokens") == 123, cagrilar[-1].get("max_tokens"))
+        gpt_gorsel.sor("k", "gpt-4o", "oku", [], max_token=0)
+        kontrol("max_token=0 tavanı kaldırıyor",
+                "max_tokens" not in cagrilar[-1], cagrilar[-1])
+        kontrol("tavan normal cevabın çok üstünde (ölçülen en yüksek çıkış 927)",
+                gpt_gorsel.VARSAYILAN_MAX_TOKEN >= 2000,
+                gpt_gorsel.VARSAYILAN_MAX_TOKEN)
 
         gpt_gorsel.istek_gonder, cagrilar = sahte_saglayici([
             (400, "Unsupported parameter: 'max_tokens'. Use 'max_completion_tokens'."),
@@ -647,18 +666,22 @@ MIGROS = {
 
 # ŞOK (05_sok_market.png): döküm tablosu YOK, kalem yanında oran var,
 # arada indirim satırları (eksi). TOPKDV 46,60 · TOPLAM 427,42
+#
+# Ürün ADI bilerek yok: istem artık kalemde yalnızca oran ve tutar istiyor,
+# çünkü kod adı hiç okumuyordu ve bir market fişinin çıktısının ~%37'siydi.
+# Yorumdaki adlar hangi satırın ne olduğunu göstermek için duruyor.
 SOK_KALEMLER = [
-    {"ad": "OZMO FUN FIGURLU 23G", "oran": 1, "tutar": 13.50},
-    {"ad": "7-24 NAMET DANA MACA", "oran": 1, "tutar": 27.90},
-    {"ad": "OZMO FUN FIGURLU 23G", "oran": 1, "tutar": 13.50},
-    {"ad": "TADPI PILIC BAGET KG", "oran": 1, "tutar": 102.27, "kategori": "yemek_icecek"},
-    {"ad": "FINISH QUANTUM OZEL", "oran": 20, "tutar": 259.00, "kategori": "temizlik_yikama"},
-    {"ad": "25TLFINISH110TL",     "oran": 20, "tutar": -149.00},
-    {"ad": "FINISH QUANTUM OZEL", "oran": 20, "tutar": 259.00},
-    {"ad": "25TLFINISH110TL",     "oran": 20, "tutar": -149.00},
-    {"ad": "ARKO DEGERLI YAGLAR", "oran": 20, "tutar": 104.50},
-    {"ad": "25TLARKO50TL",        "oran": 20, "tutar": -54.50},
-    {"ad": "ALISVERIS POSETI 43", "oran": 20, "tutar": 0.25},
+    {"oran": 1, "tutar": 13.50},                              # OZMO FUN
+    {"oran": 1, "tutar": 27.90},                              # NAMET DANA
+    {"oran": 1, "tutar": 13.50},                              # OZMO FUN
+    {"oran": 1, "tutar": 102.27, "kategori": "yemek_icecek"},  # PILIC BAGET
+    {"oran": 20, "tutar": 259.00, "kategori": "temizlik_yikama"},  # FINISH
+    {"oran": 20, "tutar": -149.00},                           # indirim
+    {"oran": 20, "tutar": 259.00},                            # FINISH
+    {"oran": 20, "tutar": -149.00},                           # indirim
+    {"oran": 20, "tutar": 104.50},                            # ARKO
+    {"oran": 20, "tutar": -54.50},                            # indirim
+    {"oran": 20, "tutar": 0.25},                              # poşet
 ]
 SOK = {
     "sira": 1, "konum": "ortada", "saglayici": "SOK MARKETLER TIC.A.S.",
@@ -867,14 +890,18 @@ def test_karma_bolme():
             len(k) == 2 and k[0]["vatRate"] == 1 and k[0]["totalAmount"] == 220.85,
             [(x["vatRate"], x["totalAmount"]) for x in k])
 
-    # --- sira modelden alınmıyor ---
+    # --- sira modelden İSTENMİYOR, sunucu numaralıyor ---
+    # Model yine de gönderirse (istemi dinlemezse) numarası YOK SAYILMALI.
     s = masraf.hepsini_isle({"fis_sayisi": 2, "fisler": [
         {**duz, "sira": 7}, {**duz, "sira": 7}]})
     kontrol("belge numaraları yeniden verildi",
             [x["index"] for x in s["_gorunum"]] == [1, 2],
             [x["index"] for x in s["_gorunum"]])
-    kontrol("model numarası tutmayınca uyarılıyor",
-            any("sira=7" in u for u in s["_ozet"]["uyarilar"]), s["_ozet"]["uyarilar"])
+    kontrol("modelin gönderdiği sira sessizce yok sayılıyor",
+            not s["_ozet"]["uyarilar"], s["_ozet"]["uyarilar"])
+    kontrol("sira gelmese de numaralama çalışıyor",
+            [x["index"] for x in masraf.hepsini_isle({"fis_sayisi": 2, "fisler": [
+                dict(duz), dict(duz)]})["_gorunum"]] == [1, 2])
 
     # --- Kapatma anahtarı ---
     ayarlar.KARMA_KDV_BOLME = False
@@ -883,6 +910,197 @@ def test_karma_bolme():
                 len(_kayitlar(MIGROS)["_gorunum"]) == 1)
     finally:
         ayarlar.KARMA_KDV_BOLME = True
+
+
+def test_dayaniklilik():
+    """Modelin kusurlu çıktısına karşı gerileme testleri.
+
+    Buradaki dördü de gerçek bulgu: hepsi kodu okurken tespit edildi, sonra
+    çalıştırılarak doğrulandı. Her biri düzeltildikten sonra bu testler kaldı.
+    """
+    baslik("12) Kusurlu model çıktısına dayanıklılık")
+
+    duz = {"sira": 1, "saglayici": "A", "tarih": "2026-01-01", "kategori": "yemek_icecek",
+           "guven": "yuksek", "karma_kdv": False, "toplam_tutar": 245.50,
+           "kdv_tutari": 22.32, "kdv_orani": 10}
+
+    # --- 1) Tek bozuk kayıt fotoğrafın TAMAMINI düşürmemeli ------------------
+    # Önce: TypeError/AttributeError hepsini_isle'den dışarı çıkıyor, arayüzde
+    # tek satır "Fiş işlenemedi" görünüyor ve doğru okunmuş fişler de gidiyordu.
+    for ad, bozuk in [("tutar metin", {**duz, "toplam_tutar": "300,00"}),
+                      ("kayıt null", None),
+                      ("kayıt sözlük değil", "fis")]:
+        try:
+            s = masraf.hepsini_isle({"fis_sayisi": 2, "fisler": [dict(duz), bozuk]}, "P")
+        except Exception as hata:
+            kontrol(f"bozuk kayıt ({ad}) fotoğrafı düşürmüyor", False,
+                    f"{type(hata).__name__}: {hata}")
+            continue
+        g = s["_gorunum"]
+        kontrol(f"bozuk kayıt ({ad}) fotoğrafı düşürmüyor", len(g) == 2, len(g))
+        kontrol(f"bozuk kayıt ({ad}) sağlam kardeşini bozmuyor",
+                g[0]["expenseCode"] == "P.001.0011.10", g[0]["expenseCode"])
+
+    s = masraf.hepsini_isle({"fis_sayisi": 2, "fisler": [dict(duz), None]}, "P")
+    g = s["_gorunum"]
+    kontrol("işlenemeyen belge yerine 'Uyarı' kaydı konuyor",
+            g[1]["expenseCode"] == ayarlar.KOD_YOK_ISARETI, g[1]["expenseCode"])
+    kontrol("işlenemeyen belge kodlu sayılmıyor", s["_ozet"]["kod_atanan"] == 1,
+            s["_ozet"]["kod_atanan"])
+    kontrol("işlenemeyen belge üst düzeyde uyarı bırakıyor",
+            any("işlenemedi" in u for u in s["_ozet"]["uyarilar"]), s["_ozet"]["uyarilar"])
+    kontrol("yer tutucu kayıt bütün çıktı alanlarını taşıyor",
+            set(masraf.cikti_olustur(masraf._bozuk_kayit(1, None, "P", "x"),
+                                     masraf.GORUNUM_ALANLARI))
+            == {d for d, _ in masraf.GORUNUM_ALANLARI})
+
+    # Belge düzeyindeki sayılar da artık normalize ediliyor (parçalarınki zaten
+    # ediliyordu; asimetri buydu).
+    metinsel = {"sira": 1, "saglayici": "M", "tarih": "2026-01-01",
+                "kategori": "yemek_icecek", "guven": "yuksek", "karma_kdv": "true",
+                "toplam_tutar": "427,42", "kdv_tutari": "46,60",
+                "kdv_kirilimi": [{"oran": "%1", "tutar": "157,17"},
+                                 {"oran": 20, "tutar": "270,25"}]}
+    k = _kayitlar(metinsel)["_gorunum"]
+    kontrol("belge tutarı metin gelse de bölme çalışıyor",
+            [x["totalAmount"] for x in k] == [157.17, 270.25],
+            [x["totalAmount"] for x in k])
+    kontrol("karma_kdv metin 'false' True sayılmıyor",
+            masraf._bool_normalize("false") is False)
+
+    # --- 2) Kapı 2 toleransı: GERÇEK VERİYLE geri alındı --------------------
+    # Tolerans bir kez 0,50'ye gevşetilmişti (yuvarlama payı gerekçesiyle).
+    # 9 gerçek fotoğrafla yapılan turda MACROCENTER fişinde model OLMAYAN bir
+    # %8 dilimi uydurdu; Σ tutar 1.338,06'yı tutturduğu için Kapı 1 geçti,
+    # türetilen KDV 88,98 iken TOPKDV 88,80'di (0,18 TL sapma) ve gevşek
+    # tolerans bunu KABUL EDİP üç yanlış masraf kodu üretti.
+    # Aşağıdaki fikstür modelin O gerçek cevabıdır; bir daha geçmemeli.
+    macro = {"saglayici": "MACROCENTER", "tarih": "2026-08-26",
+             "kategori": "yemek_icecek", "karma_kdv": True,
+             "toplam_tutar": 1338.06, "kdv_tutari": 88.80,
+             "kirilim_kaynagi": "tablo",
+             "kdv_kirilimi": [{"oran": 1,  "tutar": 285.00, "kategori": "yemek_icecek"},
+                              {"oran": 8,  "tutar": 965.00, "kategori": "yemek_icecek"},
+                              {"oran": 20, "tutar": 88.06,  "kategori": "temizlik_yikama"}]}
+    k = _kayitlar(macro)["_gorunum"]
+    kontrol("uydurulmuş %8 dilimi bölmeyi geçemiyor", len(k) == 1,
+            [(x["expenseCode"], x["totalAmount"]) for x in k])
+    kontrol("reddedilen bölme tek 'Uyarı' kaydı dönüyor",
+            k[0]["expenseCode"] == ayarlar.KOD_YOK_ISARETI, k[0]["expenseCode"])
+    kontrol("türetilmiş KDV toleransı gevşek değil",
+            ayarlar.BOLME_KDV_TURETILMIS_TOLERANS_TL <= ayarlar.BOLME_KDV_TOLERANS_TL,
+            ayarlar.BOLME_KDV_TURETILMIS_TOLERANS_TL)
+
+    # Kapı 2'nin istisnası (KDV belgeden OKUNMUŞ ve her satır kendi oranıyla
+    # tutarlı) hâlâ çalışmalı — KOTON vakası buna dayanıyor.
+    okunmus = {"saglayici": "S", "tarih": "2026-01-01", "kategori": "yemek_icecek",
+               "karma_kdv": True, "toplam_tutar": 427.42, "kdv_tutari": 46.72,
+               "kdv_kirilimi": [{"oran": 1, "tutar": 157.17, "kdv_tutari": 1.56},
+                                {"oran": 20, "tutar": 270.25, "kdv_tutari": 45.04}]}
+    kontrol("KDV belgeden okunmuşsa Kapı 2 istisnası hâlâ çalışıyor",
+            len(_kayitlar(okunmus)["_gorunum"]) == 2)
+
+    # Kalemler yanlış orana yazılırsa Σ tutar tutar ama Σ KDV çok sapar.
+    yanlis_oran = {**okunmus, "kdv_tutari": 46.60,
+                   "kdv_kirilimi": [{"oran": 20, "tutar": 157.17},
+                                    {"oran": 1, "tutar": 270.25}]}
+    kontrol("yanlış orana yazılan kalemler yakalanıyor",
+            len(_kayitlar(yanlis_oran)["_gorunum"]) == 1)
+
+    # --- 3) 0,00 TL'lik kırılım satırı kayıt üretmemeli ---------------------
+    # E-arşivlerdeki "%0 -> 0,00" satırı gerçek bir masraf kodu alıp
+    # recordCount/codedCount'u şişiriyordu.
+    sifirli = {"sira": 1, "saglayici": "E", "tarih": "2026-01-01",
+               "kategori": "yemek_icecek", "guven": "yuksek", "karma_kdv": True,
+               "toplam_tutar": 100.0, "kdv_tutari": 16.67,
+               "kdv_kirilimi": [{"oran": 20, "tutar": 100.0, "kdv_tutari": 16.67},
+                                {"oran": 0, "tutar": 0.0, "kdv_tutari": 0.0}]}
+    s = _kayitlar(sifirli)
+    k = s["_gorunum"]
+    kontrol("0,00 TL'lik satır kayıt üretmiyor", len(k) == 1, len(k))
+    kontrol("kalan parça kodunu koruyor", k[0]["expenseCode"] == "P.001.0011.20",
+            k[0]["expenseCode"])
+    kontrol("0,00 TL'lik satır codedCount'u şişirmiyor",
+            s["_ozet"]["kod_atanan"] == 1, s["_ozet"]["kod_atanan"])
+    kontrol("atlanan satır sessiz geçmiyor",
+            any("0,00" in u for u in k[0]["warnings"]), k[0]["warnings"])
+    kontrol("parça sayısı yazılan kayıtlara göre",
+            k[0]["partCount"] == 1, k[0]["partCount"])
+
+    # --- 4) Sütun takası tekrar eden oranda da uygulanmalı ------------------
+    # Takas yalnızca ilk satıra uygulanınca, ters okunmuş ikinci satır olduğu
+    # gibi toplanıyor ve sağlam bir bölmeyi Kapı 1'de düşürüyordu.
+    # İkinci %20 satırı ters (10,00 / 60,00 -> 60,00 / 10,00). Takas olmazsa
+    # %20 grubu 250,00 TL toplanır, Σ = 290,40 çıkar ve Kapı 1 çöker.
+    ters = {"sira": 1, "saglayici": "K", "tarih": "2026-01-01",
+            "kategori": "magaza_malzeme", "guven": "yuksek", "karma_kdv": True,
+            "toplam_tutar": 340.40, "kdv_tutari": 50.40,
+            "kdv_kirilimi": [{"oran": 20, "tutar": 240.0, "kdv_tutari": 40.0},
+                             {"oran": 20, "tutar": 10.0,  "kdv_tutari": 60.0},
+                             {"oran": 1,  "tutar": 40.40, "kdv_tutari": 0.40,
+                              "kategori": "yemek_icecek"}]}
+    parcalar, _u, _k = masraf.kirilim_al(dict(ters))
+    yirmi = [p for p in parcalar if p["oran"] == 20][0]
+    kontrol("tekrar eden oranın ters satırı da düzeltiliyor",
+            (yirmi["toplam"], yirmi["kdv"]) == (300.0, 50.0),
+            (yirmi["toplam"], yirmi["kdv"]))
+    k = _kayitlar(ters)["_gorunum"]
+    kontrol("düzeltme sayesinde Kapı 1 geçiliyor", len(k) == 2,
+            [(x["totalAmount"], x["expenseCode"]) for x in k])
+    kontrol("düzeltilen parçalar kodlarını alıyor",
+            all(x["expenseCode"] != ayarlar.KOD_YOK_ISARETI for x in k),
+            [x["expenseCode"] for x in k])
+    kontrol("_sutun_duzelt sağlam satıra dokunmuyor",
+            masraf._sutun_duzelt(20, 240.0, 40.0) == (240.0, 40.0, None))
+    kontrol("_sutun_duzelt eksik değerde takas yapmıyor",
+            masraf._sutun_duzelt(20, 240.0, None) == (240.0, None, None))
+
+    # --- 5) Cevap tavanda kesilirse sebebi anlaşılmalı ---------------------
+    # ÖLÇÜLDÜ: gerçek bir fotoğrafta model tekrara girip 16.384 token üretti.
+    # Kullanıcı ekranda yalnızca "JSON ayrıştırılamadı: Unterminated string..."
+    # görüyordu; kesilmenin sebebi hiçbir yerde yazmıyordu.
+    import fis_oku
+    _asil = gpt_gorsel.istek_gonder
+    try:
+        gpt_gorsel.istek_gonder, _ = sahte_saglayici(
+            icerik='{"fis_sayisi": 5, "fisler": [{"saglayici": "KOT',
+            bitis="length")
+        try:
+            fis_oku.oku("https://ornek/foto.jpg", api_anahtari="k")
+            kontrol("tavanda kesilen cevap anlaşılır hata veriyor", False, "hata gelmedi")
+        except ValueError as hata:
+            kontrol("tavanda kesilen cevap anlaşılır hata veriyor",
+                    "kesildi" in str(hata) and "token" in str(hata), hata)
+    finally:
+        gpt_gorsel.istek_gonder = _asil
+
+    # --- 5) Model istemi dinlemezse yine de çalışmalı ----------------------
+    # İstemden 'ad' alanını kaldırdık (kod hiç okumuyordu, bir market fişinin
+    # çıktısının ~%37'siydi). Model eski alışkanlıkla yine yazarsa çıktı
+    # DEĞİŞMEMELİ — yoksa istem değişikliği sessiz bir gerileme olurdu.
+    from test_fis import SOK as _SOK, SOK_KALEMLER as _KAL   # noqa: F401  (kendi modülü)
+    adli = {**_SOK, "kalemler": [{**k, "ad": "ÜRÜN ADI ÖRNEĞİ"} for k in _KAL]}
+    kontrol("kalemde beklenmeyen 'ad' alanı çıktıyı bozmuyor",
+            _kayitlar(adli)["_gorunum"] == _kayitlar(_SOK)["_gorunum"])
+
+    # Tek oranlı belgede kalem listesi zaten atılıyordu; istem artık modelden
+    # onu hiç istemiyor. İkisinin de aynı sonucu vermesi kuralın kayıpsız
+    # olduğunun kanıtı.
+    tek = {"sira": 1, "saglayici": "G", "tarih": "2026-07-02",
+           "kategori": "personel_kiyafet", "guven": "yuksek", "karma_kdv": False,
+           "toplam_tutar": 14826.00, "kdv_tutari": 1347.82, "kdv_orani": 10,
+           "kirilim_kaynagi": "kalemler",
+           "kdv_kirilimi": [{"oran": 10, "tutar": 14826.00, "kdv_tutari": 1347.82,
+                             "kategori": "personel_kiyafet", "gerekce": "Kıyafet"}]}
+    kalemli = {**tek, "kalemler": [{"oran": 10, "tutar": 1995.00},
+                                   {"oran": 10, "tutar": -598.50},
+                                   {"oran": 10, "tutar": 13429.50}]}
+    kontrol("tek oranlıda kalem listesi sonucu değiştirmiyor (kural kayıpsız)",
+            _kayitlar(kalemli)["_gorunum"] == _kayitlar({**tek, "kalemler": []})["_gorunum"],
+            _kayitlar(kalemli)["_gorunum"])
+    kontrol("tek oranlı belge kodunu alıyor",
+            _kayitlar({**tek, "kalemler": []})["_gorunum"][0]["expenseCode"]
+            == "P.001.0013.10")
 
 
 def test_istemler():
@@ -904,6 +1122,13 @@ def test_istemler():
         kontrol(f"istemde geçiyor: {anahtar}", anahtar in sistem)
     kontrol("istemde indirimin eksi yazılacağı anlatılmış",
             "-149" in sistem or "EKSİ yaz" in sistem)
+
+    # Çıkış tokenlarını kısan iki kural: bunlar istemden düşerse süre sessizce
+    # geri uzar, o yüzden testle tutuyoruz.
+    kontrol("istemde tek oranlıda kalemler'in boş bırakılacağı yazıyor",
+            "TEK BİR KDV ORANI VARSA" in sistem and "BOŞ BIRAK" in sistem)
+    kontrol("istem kalemde ürün adı istemiyor",
+            '"ad"' not in sistem and "ADINI yazma" in sistem)
 
     import json
     sema = json.loads((KLASOR / "fis_sema.json").read_text(encoding="utf-8"))
@@ -951,17 +1176,19 @@ def main():
         gercek_fis_testi(arg.gorsel, arg.model)
         return
 
-    test_metin()
-    test_katalog()
-    test_masraf()
-    test_cikti_bicimi()
-    test_karma_bolme()
-    test_istek()
-    test_exif()
-    test_kirpma()
-    test_arayuz()
-    test_erisim()
-    test_istemler()
+    for test in (test_metin, test_katalog, test_masraf, test_cikti_bicimi,
+                 test_karma_bolme, test_dayaniklilik, test_istek, test_exif,
+                 test_kirpma, test_arayuz, test_erisim, test_istemler):
+        try:
+            test()
+        except Exception as hata:
+            # Bir test çökerse SONRAKİLER kaybolmasın. Ölçüldü: tek bir
+            # yakalanmamış istisna bütün paketi sessizleştiriyor, sonuç satırı
+            # hiç basılmıyor ve geriye kalan 150+ kontrol hiç çalışmıyordu.
+            # (Araçta düzelttiğimiz "tek bozuk kayıt hepsini düşürüyor"
+            #  hatasının test tarafındaki eşi.)
+            kontrol(f"{test.__name__} çökmeden tamamlandı", False,
+                    f"{type(hata).__name__}: {hata}")
 
     print(f"\n{'=' * 50}")
     print(f"GEÇTİ: {GECTI}   KALDI: {KALDI}")

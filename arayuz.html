@@ -346,7 +346,7 @@ function fisYaz(fis, gorunum, sayac, sakla = true) {
     bas.textContent = `${no} ${f.supplier || "(unvan okunamadı)"}`;
     const yer = document.createElement("span");
     yer.className = "fis-yer";
-    yer.textContent = `${f.position || "-"} · güven: ${f.confidence}`;
+    yer.textContent = `güven: ${f.confidence}`;
     bas.append(yer);
 
     const kodSatiri = document.createElement("div");

@@ -12,7 +12,7 @@ BELGELERİ AYIRMA KURALLARI
   Aynısı adisyon + ödeme fişi ikilisi için de geçerlidir.
 - Uzun bir fişin katlanmış ya da iki parça halinde duran devamı tek kayıttır.
 - Kısmen görünen, kesik veya bulanık bir belgeyi de listeye ekle; okuyamadığın
-  alanları null bırak ve guven="dusuk" yap. Belgeyi listeden düşürme.
+  alanları null bırak. Belgeyi listeden düşürme.
 - Fiş olmayan nesneleri (kalem, telefon, el, masa, ambalaj) listeye ekleme.
 - Görselde hiç belge yoksa fisler listesini boş bırak, fis_sayisi=0 yap.
 
@@ -36,9 +36,6 @@ ALAN KURALLARI (her belge için ayrı ayrı uygulanır)
     türetme değil, toplamadır.
   * kdv_tutari belgede yazmıyorsa null bırak, hesaplayıp yazma. Aynısı
     kdv_kirilimi satırları için de geçerli; KDV'yi sistem hesaplar.
-  * Bu kontrollerden herhangi birinden emin olamıyorsan guven="dusuk" yap.
-- konum: belgenin görseldeki yeri, kısaca ("sol üst", "ortada", "sağ alt").
-  Hangi kaydın hangi fişe ait olduğunu eşleştirebilmek için gerekli.
 - saglayici: işletmenin ticari unvanı.
 - toplam_tutar: O BELGENİN genel toplamı (KDV dahil ödenen tutar). Adisyonlarda
   bölüm ara toplamları olabilir; genel toplamı al, ara toplamı değil.
@@ -52,8 +49,6 @@ ALAN KURALLARI (her belge için ayrı ayrı uygulanır)
   2026-02-19).
 - kategori: verilen listeden EN UYGUN olanı seç. Hiçbiri uymuyorsa
   "diger_giderler" seç. Kategoriyi işletmenin ne sattığına göre belirle.
-- gerekce: kategoriyi neden seçtiğini bir cümleyle yaz (hangi ürün/unvan).
-- guven: o belgeyi ne kadar net okuyabildiğin. Bulanık/kesik/eksikse "dusuk".
 
 KDV KIRILIMI — her belgede zorunlu (kdv_kirilimi)
 Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
@@ -89,6 +84,13 @@ Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
    * "1,033kg X 99,00" gibi miktar/birim fiyat satırları ayrı bir tutar
      DEĞİLDİR, atla.
    * Alışveriş poşeti normal bir kalemdir, kendi oranı vardır.
+   * Kalemde SADECE oran ve tutar yaz, ürün ADINI yazma. Adı okumana gerek
+     var (kategoriyi ondan seçiyorsun) ama cevaba yazmana gerek yok.
+
+2b) BELGEDE TEK BİR KDV ORANI VARSA kalemler'i BOŞ BIRAK — yani kdv_kirilimi
+   tek elemanlıysa kalemleri hiç yazma. Tek oranlı belgede kalem toplamına
+   ihtiyaç yok, belgenin TOPLAM satırı zaten o oranın tamamıdır. Kalem
+   listesini yalnızca İKİ VEYA DAHA FAZLA oran varsa yaz.
 
 3) Cevabı yazmadan ÖNCE kontrol et: kdv_kirilimi tutarlarının TOPLAMI
    toplam_tutar'a EŞİT olmalı. Eşit değilse bir satırı atlamış ya da iki kez
@@ -109,8 +111,6 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
   "fis_sayisi": 2,
   "fisler": [
     {
-      "sira": 1,
-      "konum": "sol üst",
       "saglayici": "ÖRNEK LOKANTA LTD ŞTİ",
       "tarih": "2026-02-19",
       "toplam_tutar": 245.50,
@@ -118,18 +118,14 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
       "kdv_orani": 10,
       "karma_kdv": false,
       "kategori": "yemek_icecek",
-      "gerekce": "Lokanta unvanı ve yemek kalemleri var.",
-      "guven": "yuksek",
       "kirilim_kaynagi": "tablo",
       "kdv_kirilimi": [
         { "oran": 10, "tutar": 245.50, "kdv_tutari": 22.32,
-          "kategori": "yemek_icecek", "gerekce": "Yemek kalemleri" }
+          "kategori": "yemek_icecek" }
       ],
       "kalemler": []
     },
     {
-      "sira": 2,
-      "konum": "sağ alt",
       "saglayici": "ÖRNEK MARKET A.Ş.",
       "tarih": "2026-02-20",
       "toplam_tutar": 427.42,
@@ -137,19 +133,17 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
       "kdv_orani": null,
       "karma_kdv": true,
       "kategori": "yemek_icecek",
-      "gerekce": "Market fişi, ağırlıkla gıda.",
-      "guven": "yuksek",
       "kirilim_kaynagi": "kalemler",
       "kdv_kirilimi": [
         { "oran": 1,  "tutar": 157.17, "kdv_tutari": null,
-          "kategori": "yemek_icecek", "gerekce": "Çikolata, et, piliç" },
+          "kategori": "yemek_icecek" },
         { "oran": 20, "tutar": 270.25, "kdv_tutari": null,
-          "kategori": "temizlik_yikama", "gerekce": "Bulaşık deterjanı, sabun" }
+          "kategori": "temizlik_yikama" }
       ],
       "kalemler": [
-        { "ad": "TADPİ PİLİÇ BAGET KG", "oran": 1,  "tutar": 102.27 },
-        { "ad": "FINISH QUANTUM ÖZEL",  "oran": 20, "tutar": 259.00 },
-        { "ad": "25TLFINISH110TL",      "oran": 20, "tutar": -149.00 }
+        { "oran": 1,  "tutar": 102.27 },
+        { "oran": 20, "tutar": 259.00 },
+        { "oran": 20, "tutar": -149.00 }
       ]
     }
   ]
@@ -157,7 +151,10 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
 
 fis_sayisi, fisler dizisinin uzunluğuna eşit olmalı. Her kayıtta yukarıdaki
 alanların HEPSİ bulunmalı; değeri yoksa null yaz, alanı atlama.
-sira alanı 1'den başlayarak artan tam sayıdır.
+
+BİRİNCİ örnek tek oranlıdır (kdv_kirilimi tek elemanlı), bu yüzden kalemler
+BOŞTUR. İKİNCİ örnekte iki oran var, bu yüzden kalemler dolu — ve kalemlerde
+yalnızca oran ile tutar var, ürün adı YOK.
 
 İkinci örnekte kdv_kirilimi tutarları 157,17 + 270,25 = 427,42 ediyor, yani
 toplam_tutar'a eşit. İndirim satırı (-149,00) eksi yazıldığı ve bir üstündeki

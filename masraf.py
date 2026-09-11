@@ -21,7 +21,7 @@ import metin
 # LİSTE hâlinde: kartların altında tek tek gösteriliyorlar.
 GORUNUM_ALANLARI = [
     ("index", "sira"), ("part", "parca"), ("partCount", "parca_sayisi"),
-    ("position", "konum"), ("supplier", "saglayici"),
+    ("supplier", "saglayici"),
     ("expenseCode", "kod"), ("expenseDescription", "aciklama"),
     ("date", "tarih"), ("totalAmount", "toplam"), ("vatAmount", "kdv"),
     ("vatRate", "oran"), ("category", "kategori"), ("confidence", "guven"),
@@ -70,13 +70,58 @@ def _oran_normalize(deger):
     return int(round(sayi))
 
 
+_YANLIS_METINLER = {"", "false", "hayir", "hayır", "yok", "0", "no", "none", "null"}
+
+
+def _bool_normalize(deger):
+    """Bayrağı okur. Model "false" diye METİN döndürürse bunu True saymayalım."""
+    if isinstance(deger, str):
+        return deger.strip().lower() not in _YANLIS_METINLER
+    return bool(deger)
+
+
+def _fis_normalize(fis):
+    """Modelin belge düzeyindeki sayı alanlarını gerçek sayıya çevirir.
+
+    Model şemayı zorlamıyor: bir tutarı "300,00" diye METİN döndürdüğünde
+    aşağıdaki aritmetik TypeError fırlatıyor, istisna hepsini_isle'den dışarı
+    çıkıyor ve FOTOĞRAFIN TAMAMI kayboluyordu — doğru okunmuş diğer fişler
+    dahil. Parça tutarları zaten parse_amount'tan geçiyordu, belge tutarları
+    geçmiyordu; bu asimetriyi kapatıyoruz.
+    """
+    return {**fis,
+            "toplam_tutar": metin.parse_amount(fis.get("toplam_tutar")),
+            "kdv_tutari": metin.parse_amount(fis.get("kdv_tutari")),
+            "kdv_orani": _oran_normalize(fis.get("kdv_orani")),
+            "karma_kdv": _bool_normalize(fis.get("karma_kdv"))}
+
+
+def _sutun_duzelt(oran, tutar, kdv):
+    """Ters okunmuş "tutar / KDV" sütunlarını yerine koyar. (tutar, kdv, uyari).
+
+    Döküm tablosunun sütun sırası belgeden belgeye değişiyor:
+    "KDV | KDV TUTARI | KDV'Lİ TOPLAM" ya da "KDV Oranı | KDV Dahil Tutar | KDV".
+    tutar KDV DAHİL olduğu için her zaman KDV'den büyüktür; değilse ikisi yer
+    değiştirmiş demektir. (ÖLÇÜLDÜ: KOTON fişinde model bu iki sütunu karıştırıp
+    KDV hariç tutarı yazıyordu.)
+
+    Ayrı fonksiyon çünkü aynı oranın İKİNCİ satırında da gerekiyor: düzeltmeyi
+    yalnızca ilk satıra uygulamak, ters okunmuş bir ikinci satırı olduğu gibi
+    toplama sokup sağlam bir bölmeyi Kapı 1'de düşürüyordu.
+    """
+    if tutar is None or kdv is None or kdv <= tutar:
+        return tutar, kdv, None
+    return kdv, tutar, (f"%{oran} satırında KDV ({kdv}) tutardan ({tutar}) büyük; "
+                        f"sütunlar ters okunmuş, yer değiştirildi.")
+
+
 def _kalemlerden_grupla(kalemler):
     """Kalem satırlarını KDV oranına göre toplar. (parcalar, uyarilar) döner.
 
     Tutarları PYTHON topluyor, modelin verdiği grup toplamı kullanılmıyor:
     10 sayıyı toplamak Python'un işi, modelin değil. İndirim satırları eksi
     tutarla geldiği için doğal olarak düşülüyor (ŞOK fişinde ölçüldü:
-    indirimler sayılmazsa toplam 427,42 yerine 779,42 çıkıyor).
+    indirimler sayılmazsa toplam 427,42 yerine 779,92 çıkıyor).
     """
     gruplar, uyarilar, atlanan = {}, [], 0
     for kalem in kalemler or []:
@@ -88,8 +133,8 @@ def _kalemlerden_grupla(kalemler):
         if oran is None or tutar is None:
             atlanan += 1
             continue
-        g = gruplar.setdefault(oran, {"oran": oran, "toplam": 0.0, "kategori": None,
-                                      "gerekce": None, "kdv": None})
+        g = gruplar.setdefault(oran, {"oran": oran, "toplam": 0.0,
+                                      "kategori": None, "kdv": None})
         g["toplam"] += tutar
         if not g["kategori"] and kalem.get("kategori"):
             g["kategori"] = kalem["kategori"]
@@ -104,8 +149,7 @@ def kirilim_al(fis):
     """Belgeyi KDV oranı parçalarına ayırır. (parcalar, uyarilar, kaynak) döner.
 
     kaynak: "tablo" | "kalemler" | "tek"
-    Parça: {"oran", "toplam", "kdv"|None, "kategori"|None, "gerekce"|None,
-            "turetildi": bool}
+    Parça: {"oran", "toplam", "kdv"|None, "kategori"|None, "turetildi": bool}
     """
     uyarilar = []
     ham = fis.get("kdv_kirilimi")
@@ -123,6 +167,10 @@ def kirilim_al(fis):
             if oran is None or tutar is None:
                 uyarilar.append("Kırılım satırında oran veya tutar okunamadı, atlandı.")
                 continue
+            kdv = metin.parse_amount(satir.get("kdv_tutari"))
+            tutar, kdv, ters_uyari = _sutun_duzelt(oran, tutar, kdv)
+            if ters_uyari:
+                uyarilar.append(ters_uyari)
             if oran in gruplar:
                 # Aynı oran iki kez yazılmışsa birleştiriyoruz; ayrı kayıt
                 # üretmek aynı kodu iki kez yazmak olurdu. KDV'leri de toplamak
@@ -131,27 +179,13 @@ def kirilim_al(fis):
                 uyarilar.append(f"%{oran} kırılımda iki kez geçiyor, birleştirildi.")
                 onceki = gruplar[oran]
                 onceki["toplam"] = round(onceki["toplam"] + tutar, 2)
-                ek_kdv = metin.parse_amount(satir.get("kdv_tutari"))
-                if ek_kdv is not None:
-                    onceki["kdv"] = round((onceki["kdv"] or 0) + ek_kdv, 2)
+                if kdv is not None:
+                    onceki["kdv"] = round((onceki["kdv"] or 0) + kdv, 2)
                 continue
-            kdv = metin.parse_amount(satir.get("kdv_tutari"))
-            # Sütunlar ters okunmuş olabilir: bazı fişlerde tablo
-            # "KDV | KDV TUTARI | KDV'Lİ TOPLAM", bazılarında
-            # "KDV Oranı | KDV Dahil Tutar | KDV" sırasında. tutar KDV DAHİL
-            # olduğu için her zaman KDV'den büyüktür; değilse ikisi yer
-            # değiştirmiş demektir. (ÖLÇÜLDÜ: KOTON fişinde model bu iki sütunu
-            # karıştırıp KDV hariç tutarı yazıyordu.)
-            if kdv is not None and tutar is not None and kdv > tutar:
-                uyarilar.append(
-                    f"%{oran} satırında KDV ({kdv}) tutardan ({tutar}) büyük; "
-                    f"sütunlar ters okunmuş, yer değiştirildi.")
-                tutar, kdv = kdv, tutar
             gruplar[oran] = {
                 "oran": oran, "toplam": round(tutar, 2),
                 "kdv": kdv,
                 "kategori": satir.get("kategori"),
-                "gerekce": satir.get("gerekce"),
             }
         parcalar = [gruplar[o] for o in sorted(gruplar)]
 
@@ -165,7 +199,6 @@ def kirilim_al(fis):
                 if onceki:
                     p["kdv"] = onceki.get("kdv")
                     p["kategori"] = p["kategori"] or onceki.get("kategori")
-                    p["gerekce"] = onceki.get("gerekce")
             parcalar, uyarilar = yeniden, uyarilar + ek
 
     elif parcalar and kalemler:
@@ -247,7 +280,21 @@ def kirilim_dogrula(parcalar, belge_toplam, belge_kdv):
 
     if belge_kdv is not None:
         kdv_toplam = round(sum(p["kdv"] or 0 for p in parcalar), 2)
-        if abs(kdv_toplam - belge_kdv) > ayarlar.BOLME_KDV_TOLERANS_TL:
+        sapma = round(abs(kdv_toplam - belge_kdv), 2)
+        # Parça KDV'si BELGEDEN okunmuşsa Kapı 2 belgedeki iki sayıyı
+        # karşılaştırır; kuruşu kuruşuna tutması beklenir. TÜRETİLMİŞSE bizim
+        # aritmetiğimizi fişin TOPKDV'siyle karşılaştırıyoruz ve fişin TOPKDV'si
+        # satır satır yuvarlanarak toplandığı için kayabiliyor — bu yüzden
+        # tolerans genişliyor (gerekçesi ayarlar.py'de, üst sınırıyla birlikte).
+        turetilmis = any(p.get("turetildi") for p in parcalar)
+        tolerans = (ayarlar.BOLME_KDV_TURETILMIS_TOLERANS_TL if turetilmis
+                    else ayarlar.BOLME_KDV_TOLERANS_TL)
+        if sapma > ayarlar.BOLME_KDV_TOLERANS_TL and sapma <= tolerans:
+            uyarilar.append(
+                f"Parçaların KDV toplamı {kdv_toplam} TL, belgenin TOPKDV'si "
+                f"{belge_kdv} TL — {sapma} TL fark. KDV türetildiği için bu kadarı "
+                f"satır bazında yuvarlamayla açıklanabilir; bölme kabul edildi.")
+        if sapma > tolerans:
             kendi_icinde_saglam = (toplam_tutuyor and len(parcalar) > 1
                                    and all(_parca_kendi_icinde_tutarli(p) for p in parcalar))
             if kendi_icinde_saglam:
@@ -279,7 +326,6 @@ def _parca_fisi(fis, parca, parca_no, parca_sayisi):
             "kdv_orani": parca["oran"],
             "karma_kdv": False,                  # parça artık tek oranlı
             "kategori": parca.get("kategori") or fis.get("kategori"),
-            "gerekce": parca.get("gerekce") or fis.get("gerekce"),
             "_parca": parca_no,
             "_parca_sayisi": parca_sayisi,
             "_belge_toplam": fis.get("toplam_tutar"),
@@ -294,7 +340,8 @@ def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
     aynıdır (test: "altın eşitlik").
     """
     kat = kat if kat is not None else katalog.yukle()
-    fis = {**fis, "sira": belge_no if belge_no is not None else fis.get("sira")}
+    fis = _fis_normalize(fis)
+    fis["sira"] = belge_no if belge_no is not None else fis.get("sira")
 
     if not ayarlar.KARMA_KDV_BOLME:
         return [fis_havuzu(fis, kat, tip)]
@@ -339,11 +386,26 @@ def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
             havuz["guven"] = "dusuk"
         return [havuz]
 
+    # 0,00 TL'lik kırılım satırı KAYIT ÜRETMEMELİ. E-arşivlerde sık görülen
+    # "%0 -> 0,00" satırı ayrı bir kayda dönüşüp gerçek bir masraf kodu alıyor,
+    # recordCount/codedCount'u şişiriyor ve muhasebeye 0 TL'lik kodlu bir satır
+    # gönderiyordu. Kapılar bu satırları GÖREREK geçti (toplama 0 katkı
+    # verirler, yani para bütünlüğü bozulmuyor); yalnızca yazmıyoruz.
+    #
+    # Geriye tek parça kalırsa onu yine de yazıyoruz: burada "model karma dedi
+    # ama tek satır kırılım verdi" durumundan farklı olarak İKİ KAPI da geçildi,
+    # yani kırılım belgenin toplamıyla ve TOPKDV'siyle doğrulanmış durumda.
+    yazilacak = [p for p in parcalar if round(p["toplam"], 2) != 0] or parcalar
+    atlanan = len(parcalar) - len(yazilacak)
+    if atlanan:
+        uyarilar = uyarilar + [f"{atlanan} kırılım satırı 0,00 TL olduğu için "
+                               f"kayıt üretilmedi."]
+
     havuzlar = []
-    for no, parca in enumerate(parcalar, 1):
+    for no, parca in enumerate(yazilacak, 1):
         # fallback=False: kullanıcı kararı — bir parçanın kategori+oranı
         # katalogda yoksa 'diger_giderler'e düşmez, "Uyarı" alır.
-        havuz = fis_havuzu(_parca_fisi(fis, parca, no, len(parcalar)),
+        havuz = fis_havuzu(_parca_fisi(fis, parca, no, len(yazilacak)),
                            kat, tip, fallback=False)
         if no == 1:
             havuz["uyarilar"] = uyarilar + dogrulama_uyarilari + havuz["uyarilar"]
@@ -364,6 +426,9 @@ def fis_havuzu(fis, kat=None, tip=None, fallback=True):
     """
     kat = kat if kat is not None else katalog.yukle()
     tip = (tip or ayarlar.VARSAYILAN_TIP).strip().upper()[:1]
+    # fis_havuzlari zaten normalleştiriyor ama fis_isle buraya doğrudan
+    # girebiliyor; normalleştirme aynı değere ikinci kez uygulanınca değişmiyor.
+    fis = _fis_normalize(fis)
     uyarilar = []
 
     kategori = fis.get("kategori") or ayarlar.FALLBACK_KATEGORI
@@ -445,8 +510,6 @@ def fis_havuzu(fis, kat=None, tip=None, fallback=True):
         "belge_toplam": fis.get("_belge_toplam", fis.get("toplam_tutar")),
         "belge_kdv": fis.get("_belge_kdv", fis.get("kdv_tutari")),
         "kdv_turetildi": fis.get("_kdv_turetildi", False),
-        "gerekce": fis.get("gerekce"),
-        "konum": fis.get("konum"),
         "saglayici": fis.get("saglayici"),
         # Kod atanamadığında null değil açık bir uyarı işareti dönüyoruz ki
         # karşı taraf boş alana bakıp "veri gelmemiş" sanmasın.
@@ -475,6 +538,22 @@ def fis_isle(fis, kat=None, tip=None, alanlar=None):
     return cikti_olustur(fis_havuzu(fis, kat, tip), alanlar)
 
 
+def _bozuk_kayit(belge_no, kat, tip, hata):
+    """İşlenemeyen bir belgenin yerine geçen "Uyarı" kaydı.
+
+    BOŞ bir fişten üretiliyor: havuz böylece bütün iç adları taşır ve kullanıcı
+    ayarlar.MASRAF_CIKTI_ALANLARI'nda hangi alanı seçmiş olursa olsun
+    cikti_olustur burada patlamaz.
+    """
+    havuz = fis_havuzu({}, kat, tip)
+    havuz["sira"] = belge_no
+    havuz["guven"] = "dusuk"
+    havuz["aciklama"] = f"Belge işlenemedi, kayıt üretilemedi ({hata})"
+    havuz["uyarilar"] = [f"Modelin bu belge için döndürdüğü veri işlenemedi: {hata}"]
+    havuz["uyari_var"] = True
+    return havuz
+
+
 def hepsini_isle(cevap, tip=None, alanlar=None):
     """Modelin {fis_sayisi, fisler} çıktısını masraf kayıtlarına çevirir.
 
@@ -484,18 +563,26 @@ def hepsini_isle(cevap, tip=None, alanlar=None):
     fisler = cevap.get("fisler") or []
     kat = katalog.yukle()
 
-    # Belge numarasını MODELDEN almıyoruz: kayıtlar artık belgelerle 1:1 değil
-    # ve bu numara kardeş kayıtları birleştiren anahtar. Model atlarsa ya da
-    # tekrarlarsa düz liste anlamsızlaşırdı.
+    # Belge numarasını MODELDEN İSTEMİYORUZ: kayıtlar artık belgelerle 1:1
+    # değil ve bu numara kardeş kayıtları birleştiren anahtar — sunucunun
+    # kendi sayması hem daha güvenilir hem de fiş başına 4 çıkış tokeni ucuz.
     genel_uyarilar = []
-    for i, f in enumerate(fisler, 1):
-        model_sira = f.get("sira")
-        if model_sira is not None and model_sira != i:
-            genel_uyarilar.append(
-                f"Model {i}. belgeye sira={model_sira} demiş; {i} olarak numaralandı.")
 
-    havuzlar = [h for i, f in enumerate(fisler, 1)
-                  for h in fis_havuzlari(f, kat, tip, belge_no=i)]
+    # Her belge KENDİ BAŞINA işleniyor. Tek bir bozuk kayıt yüzünden fotoğrafın
+    # tamamını kaybetmiyoruz: doğru okunmuş kardeşleri ayakta tutup bunun yerine
+    # bir "Uyarı" kaydı koyuyoruz.
+    # (ÖLÇÜLDÜ: model bir tutarı "300,00" diye metin döndürdüğünde ya da listeye
+    #  null koyduğunda istisna buradan dışarı çıkıyor, arayüzde tek satır
+    #  "Fiş işlenemedi" görünüyor ve 4 fişin 4'ü birden gidiyordu.)
+    havuzlar = []
+    for i, f in enumerate(fisler, 1):
+        try:
+            if not isinstance(f, dict):
+                raise TypeError(f"kayıt sözlük değil ({type(f).__name__})")
+            havuzlar += fis_havuzlari(f, kat, tip, belge_no=i)
+        except Exception as hata:
+            genel_uyarilar.append(f"{i}. belge işlenemedi: {hata}")
+            havuzlar.append(_bozuk_kayit(i, kat, tip, hata))
 
     bildirilen = cevap.get("fis_sayisi")
     if bildirilen is not None and bildirilen != len(fisler):

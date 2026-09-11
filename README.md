@@ -135,6 +135,13 @@ python gpt_gorsel.py masa.jpg -S fis_sistem_istemi.txt -P fis_kullanici_istemi.t
 `-j/--json` JSON zorla, `-t` temperature, `--max-token`, `-o` çıktı dosyası,
 `--ham` ham API cevabı.
 
+Çıkış tokenlarının bir tavanı var: `gpt_gorsel.VARSAYILAN_MAX_TOKEN = 4000`
+(`--max-token` ile değiştirilir, `0` sınırı kaldırır). Ölçüldü: tavansız bırakınca
+model bir fotoğrafta tekrara girip `"338.06": 1` satırını **16.384 token** boyunca
+üretti — tek çağrı $0,17 tuttu, yani o turdaki 8 fotoğrafın toplamından pahalı, ve
+cevap JSON olmadığı için fotoğrafın tamamı kayboldu. Fiş modunda cevap tavanda
+kesilirse artık açık bir hata veriliyor, ayrıştırma hatası değil.
+
 Görsel detayı (`detail`) ayarlanamıyor, `gpt_gorsel.GORSEL_DETAYI` ile sabit
 `auto`: ölçüldüğünde `high` auto'ya göre kazanç sağlamıyor, `low` ise fişteki
 tutar/KDV satırlarını okunamaz hale getiriyordu.
@@ -181,9 +188,16 @@ benzersiz değil, aynı belgeden gelen kayıtlar aynı numarayı taşır.
 - `receiptCount` fotoğraftaki **belge** sayısı, `recordCount` üretilen **kayıt**
   sayısıdır. Karma KDV'li bir belge birden fazla kayıt üretir, bu yüzden ikisi
   farklı olabilir. `codedCount` kayıtları sayar.
-- `warnings` (üst düzey) iki durumda dolar: model kendi saydığı belge sayısıyla
-  döndürdüğü liste uyuşmazsa, ya da belge numaralarını tutarsız verirse.
-  Listeye güveniriz ama sessiz geçmeyiz.
+- `warnings` (üst düzey) üç durumda dolar: model kendi saydığı belge sayısıyla
+  döndürdüğü liste uyuşmazsa, belge numaralarını tutarsız verirse, ya da bir
+  belge hiç işlenemezse. Listeye güveniriz ama sessiz geçmeyiz.
+- **Bir belge işlenemezse yalnızca o belge kaybolur.** Model bir tutarı sayı
+  yerine metin döndürdüğünde ya da listeye `null` koyduğunda eskiden istisna
+  dışarı çıkıyor ve fotoğrafın TAMAMI gidiyordu — doğru okunmuş fişler dahil.
+  Artık her belge kendi başına işleniyor; bozuk olanın yerine `expenseCode`'u
+  `"Uyarı"` olan bir yer tutucu kayıt konuyor, sebebi `expenseDescription`'da
+  ve üst düzey `warnings`'te yazıyor. Kayıt sayısı belge sayısını tutmaya
+  devam eder.
 - `hasWarning` sadece bayrak; **sebep her zaman `expenseDescription`'da** yazar.
 - Kod atanamayınca `expenseCode` null değil `"Uyarı"` döner — karşı taraf boş
   alana bakıp "veri gelmemiş" sanmasın diye.
@@ -299,6 +313,21 @@ güvenilir kaynak); yoksa kalem satırlarındaki oranlara göre Python toplar.
 İndirim satırları eksi tutarla geldiği için doğal olarak düşülür — ŞOK fişinde
 ölçüldü: indirimler sayılmazsa toplam 427,42 yerine 779,92 çıkıyor.
 
+**Kalem listesi yalnızca gerçekten gerektiğinde isteniyor.** Çıkış tokenları
+tek tek, sırayla üretiliyor; süreyi belirleyen onlar. İki kural bunu kısıyor:
+
+- **Belgede tek KDV oranı varsa `kalemler` boş bırakılır.** Tek oranlı belgede
+  kırılım zaten atılıyor ve belge alanları kullanılıyor — kalem listesi
+  üretilse de sonuç *birebir aynı* çıkıyordu (testle kilitli).
+- **Kalemde ürün adı istenmiyor**, sadece oran ve tutar. Kod adı hiç okumuyordu
+  ama bir market fişinin çıktısının ~%37'siydi.
+
+Ölçüldü (4 fişli fotoğraf: KOTON + MACROCENTER + ERGÜNEY + GÜRMEN):
+çıkış 921 → **687 token**, üretim ~13 sn → **~10 sn**. Karma KDV öncesi aynı
+fotoğraf 352 token'dı; aradaki fark özelliğin kendi bedeli — gerçekten karma bir
+fişi bölmek için kalemleri Python'ın toplaması, o da modelin onları yazması
+gerekiyor.
+
 **Üç doğrulama kapısı:**
 
 | Kapı | Kontrol | Çökerse |
@@ -318,11 +347,29 @@ korunur ve uyarı yazılır. Ölçüldü: KOTON fişinde kırılım (%10 → 749
 %20 → 8,00/1,33) kusursuzken model belge TOPKDV'sini 68,18 okuyordu ve Kapı 2
 mükemmel bir bölmeyi iptal ediyordu.
 
+**Kapı 2'nin toleransı dar: 0,10 TL.** Bir ara türetilmiş KDV için 0,50'ye
+gevşetilmişti — gerekçe, fişin TOPKDV'sinin satır satır yuvarlanarak
+toplanmasıydı. **Gerçek veriyle geri alındı:** 9 fotoğrafla yapılan turda
+MACROCENTER fişinde model olmayan bir `%8` dilimi uydurdu (285,00 %1 + 965,00 %8
++ 88,06 %20). Toplam 1.338,06'yı tutturduğu için Kapı 1 geçti, türetilen KDV
+88,98 iken TOPKDV 88,80'di — 0,18 TL sapma. Gevşek tolerans bunu kabul edip
+**üç yanlış masraf kodu** üretti; 0,10 ile reddedilip tek `"Uyarı"` dönüyor.
+Yani 0,10–0,50 bandına gerçek hatalar düşüyor.
+
+**0,00 TL'lik kırılım satırı kayıt üretmez.** E-arşivlerde sık görülen
+`%0 → 0,00` satırı ayrı bir kayda dönüşüp gerçek bir masraf kodu alıyor,
+`recordCount`/`codedCount`'u şişiriyor ve muhasebeye 0 TL'lik kodlu bir satır
+gönderiyordu. Satır kapılardan geçerken sayılır (toplama 0 katkı verir), sadece
+yazılmaz.
+
 **Döküm tablosunun sütun sırası sabit değil.** İki yaygın düzen var:
 `KDV | KDV TUTARI | KDV'Lİ TOPLAM` ve `KDV Oranı | KDV Dahil Tutar | KDV`.
 İstem sütunları başlığa göre okumayı söylüyor ve `tutar`ın her zaman KDV DAHİL
 (büyük) sayı olduğunu vurguluyor. Kod tarafında da bir emniyet var: bir satırda
-KDV tutardan büyük çıkarsa ikisi yer değiştiriliyor.
+KDV tutardan büyük çıkarsa ikisi yer değiştiriliyor. Bu emniyet aynı oranın
+**ikinci** satırında da çalışır — yalnızca ilk satıra uygulandığında, ters
+okunmuş bir ikinci satır olduğu gibi toplanıp sağlam bir bölmeyi Kapı 1'de
+düşürüyordu.
 
 **Gerçek fişlerle ölçüm** (gpt-4o):
 

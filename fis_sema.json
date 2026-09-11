@@ -10,17 +10,6 @@
       "items": {
         "type": "object",
         "properties": {
-          "sira": {
-            "type": "integer",
-            "description": "1den baslayan sira numarasi"
-          },
-          "konum": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Belgenin gorseldeki yeri, orn. sol ust"
-          },
           "saglayici": {
             "type": [
               "string",
@@ -85,17 +74,6 @@
               "diger_giderler"
             ]
           },
-          "gerekce": {
-            "type": "string"
-          },
-          "guven": {
-            "type": "string",
-            "enum": [
-              "yuksek",
-              "orta",
-              "dusuk"
-            ]
-          },
           "kirilim_kaynagi": {
             "type": [
               "string",
@@ -155,36 +133,23 @@
                     "vergi_harc",
                     "diger_giderler"
                   ]
-                },
-                "gerekce": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
                 }
               },
               "required": [
                 "oran",
                 "tutar",
                 "kdv_tutari",
-                "kategori",
-                "gerekce"
+                "kategori"
               ],
               "additionalProperties": false
             }
           },
           "kalemler": {
             "type": "array",
-            "description": "Urun satirlari; yalnizca birden fazla oran varsa. Indirim satirlari EKSI tutarla",
+            "description": "Urun satirlari; YALNIZCA birden fazla KDV orani varsa doldurulur, tek oranlida bos. Urun adi ISTENMEZ (kod okumuyor). Indirim satirlari EKSI tutarla",
             "items": {
               "type": "object",
               "properties": {
-                "ad": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
                 "oran": {
                   "type": "integer"
                 },
@@ -193,7 +158,6 @@
                 }
               },
               "required": [
-                "ad",
                 "oran",
                 "tutar"
               ],
@@ -202,8 +166,6 @@
           }
         },
         "required": [
-          "sira",
-          "konum",
           "saglayici",
           "tarih",
           "toplam_tutar",
@@ -211,8 +173,6 @@
           "kdv_orani",
           "karma_kdv",
           "kategori",
-          "gerekce",
-          "guven",
           "kirilim_kaynagi",
           "kdv_kirilimi",
           "kalemler"

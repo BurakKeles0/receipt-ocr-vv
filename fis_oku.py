@@ -81,11 +81,24 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None,
         sistem=sistem if sistem else gpt_gorsel._dosya_oku(SISTEM_ISTEMI),
         json_modu=True,
     )
-    ham = (cevap.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    secim = (cevap.get("choices") or [{}])[0]
+    kullanim = cevap.get("usage") or {}
+
+    # Cevap token tavanında kesildiyse JSON zaten yarımdır. Bunu ayrıca
+    # yakalıyoruz çünkü _json_ayikla'nın mesajı ("Unterminated string...")
+    # sebebi gizliyor. ÖLÇÜLDÜ: gerçek bir fotoğrafta model tekrara girip
+    # 16.384 token üretti; kullanıcı ekranda yalnızca ayrıştırma hatası
+    # gördü. Tavanı gpt_gorsel.VARSAYILAN_MAX_TOKEN koyuyor.
+    if secim.get("finish_reason") == "length":
+        raise ValueError(
+            f"Model cevabı {kullanim.get('completion_tokens', '?')} token'da "
+            f"kesildi (çıkış tavanı). Fotoğrafta çok fazla belge olabilir ya da "
+            f"model tekrara girmiş olabilir; fotoğrafı bölüp tekrar deneyin.")
+
+    ham = secim.get("message", {}).get("content") or ""
     okunan = _json_ayikla(ham)
 
     sonuc = masraf.hepsini_isle(okunan, tip, alanlar)
-    kullanim = cevap.get("usage") or {}
     ek = {
         "gorunum": sonuc.pop("_gorunum"),     # çıktıya sızmasın
         "ozet": sonuc.pop("_ozet"),           # sabit adlı sayaçlar
@@ -117,7 +130,7 @@ def _ozet_yaz(ek):
         no = (f"{f['index']}.{f['part']}" if (f["partCount"] or 1) > 1
               else f"{f['index']}.")
         print(f"{isaret}{no} {f['supplier'] or '(unvan okunamadı)'}"
-              f"   [{f['position'] or '-'}]  güven={f['confidence']}")
+              f"   güven={f['confidence']}")
         print(f"     {kod}  {f['expenseDescription']}")
         print(f"     tarih={f['date']}  toplam={f['totalAmount']}  "
               f"kdv={f['vatAmount']}  oran={f['vatRate']}")

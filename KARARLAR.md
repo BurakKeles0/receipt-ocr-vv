@@ -180,6 +180,123 @@ daha kolay gözden kaçar.
 
 ---
 
+## 5b. Kusurlu model çıktısına dayanıklılık
+
+Kod incelemesinde çıkan dört bulgu; hepsi çalıştırılarak doğrulandı, hepsine
+gerileme testi yazıldı (`test_dayaniklilik`).
+
+### Tek bozuk kayıt fotoğrafın tamamını düşürüyordu
+
+Model bir tutarı `"300,00"` diye **metin** döndürdüğünde ya da `fisler` içine
+`null` koyduğunda istisna `hepsini_isle`'den dışarı çıkıyor, arayüzde tek satır
+"Fiş işlenemedi" görünüyor ve **doğru okunmuş diğer fişler de gidiyordu.**
+
+İki ayrı sebep vardı: (1) **parça** tutarları `parse_amount`'tan geçiyordu ama
+**belge** tutarları geçmiyordu — asimetri `_fis_normalize` ile kapatıldı;
+(2) belgeler tek bir liste kavramasında işleniyordu — artık her belge kendi
+`try` bloğunda, bozuk olanın yerine `"Uyarı"` yer tutucusu konuyor.
+
+Yer tutucu **boş bir fişten** üretiliyor ki havuz bütün iç adları taşısın:
+kullanıcı `MASRAF_CIKTI_ALANLARI`'nda hangi alanı seçmiş olursa olsun
+`cikti_olustur` burada patlamasın.
+
+### Kapı 2'nin toleransı: gevşetildi, gerçek veriyle geri alındı
+
+Türetilmiş KDV için tolerans bir ara 0,50 TL'ye çıkarıldı. Gerekçe teorikti:
+fişin TOPKDV'si satır satır yuvarlanarak toplanıyor, 60 kalemde en kötü kayma
+0,30 TL olabilir.
+
+**9 gerçek fotoğrafla yapılan ilk tur bunu çürüttü.** MACROCENTER fişinde model
+olmayan bir `%8` dilimi uydurdu: 285,00 (%1) + 965,00 (%8) + 88,06 (%20).
+Σ tutar 1.338,06'yı tutturduğu için Kapı 1 geçti; türetilen KDV 88,98 iken
+belgenin TOPKDV'si 88,80'di, yani sapma **0,18 TL**. Gevşek tolerans kabul edip
+**üç yanlış masraf kodu** üretti. 0,10 ile reddedilip tek `"Uyarı"` dönüyor —
+doğru davranış.
+
+Ders: 0,10–0,50 bandına gerçek hatalar düşüyor, yuvarlama payı ise pratikte o
+kadar büyümüyor (ŞOK fişinde türetilen KDV TOPKDV'yi kuruşu kuruşuna
+tutturmuştu). **Teorik gerekçeyle eşik gevşetilmez.** Modelin o gerçek cevabı
+artık fikstür olarak testte duruyor.
+
+### Çıkış tokenlarının tavanı var
+
+`gpt_gorsel.VARSAYILAN_MAX_TOKEN = 4000`. Önceden tavan yoktu.
+
+ÖLÇÜLDÜ: 9 fotoğraflık turda bir fotoğrafta model tekrara girip
+`"338.06": 1, "338.06": 1, ...` satırını **16.384 token** boyunca üretti ve
+kendi çıkış tavanına dayandı (`finish_reason: length`). Tek çağrı **$0,17**
+tuttu — başarılı 8 fotoğrafın toplamından ($0,126) pahalı. Üstelik cevap
+`_json_ayikla`'da `ValueError`'a dönüşüp fotoğrafın tamamını düşürdü, kullanıcı
+ekranda yalnızca "Unterminated string" gördü.
+
+4000 cömert: aynı turda ölçülen en yüksek çıkış 927 token'dı. Amaç doğru
+cevapları kesmek değil, kaçak üretimi durdurmak. `--max-token 0` sınırı kaldırır.
+`fis_oku.oku` artık `finish_reason == "length"` durumunu ayrıca yakalayıp
+sebebini söylüyor.
+
+### 0,00 TL'lik kırılım satırı kayıt üretmiyor
+
+E-arşivlerde sık görülen `%0 → 0,00` satırı ayrı bir kayda dönüşüp **gerçek bir
+masraf kodu** alıyor, `recordCount`/`codedCount`'u şişiriyor ve muhasebeye
+0 TL'lik kodlu bir satır gönderiyordu. Satır kapılardan geçerken sayılıyor
+(toplama 0 katkı verir, para bütünlüğü bozulmuyor), sadece yazılmıyor.
+
+Geriye tek parça kalırsa yine yazılıyor: burada "model karma dedi ama tek satır
+kırılım verdi" durumundan (bkz. reddedilen fikirler) farklı olarak **iki kapı da
+geçilmiş**, yani kırılım belgenin toplamıyla ve TOPKDV'siyle doğrulanmış oluyor.
+
+### Sütun takası tekrar eden oranda da uygulanıyor
+
+Ters sütun düzeltmesi yalnızca bir oranın **ilk** satırına uygulanıyordu; aynı
+oran ikinci kez geçtiğinde birleştirme dalı düzeltmeyi atlayıp ters değerleri
+topluyor ve sağlam bir bölmeyi Kapı 1'de düşürüyordu. Düzeltme `_sutun_duzelt`
+fonksiyonuna alınıp iki yerde de çağrılıyor.
+
+### Çıkış tokenları kısıldı (süre için)
+
+Karma KDV işi süreyi belirgin şekilde uzattı ve sebebi ölçüldü: giriş tokenları
+paralel işleniyor, **çıkış tokenları tek tek sırayla üretiliyor.** İstem fiş
+başına 11 alan yerine 14 alan + kırılım + kalem listesi istemeye başlayınca
+çıktı büyüdü.
+
+Kullanıcının 4 fişlik fotoğrafında (KOTON + MACROCENTER + ERGÜNEY + GÜRMEN):
+
+| | Çıkış token | Üretim (~70 tok/sn) |
+|---|---|---|
+| `main` (karma KDV öncesi) | 352 | ~5 sn |
+| `deneme`, ilk hâli | 921 | ~13 sn |
+| `deneme`, iki kuraldan sonra | **687** | **~10 sn** |
+
+Önce **fiş fiş ayrı istek atılıp atılmadığı** kontrol edildi — atılmıyor:
+4 fişlik fotoğraf 1 API isteği, 1 görsel (testle ölçüldü).
+
+İki kural eklendi, ikisi de kodun okuduğu hiçbir şeyi kaybetmiyor:
+
+1. **Tek oranlı belgede `kalemler` boş.** Tek parça kalınca `fis_havuzlari`
+   kırılımı zaten atıp belge alanlarına dönüyordu; kalem listesiyle ve
+   listesiz çıktı **birebir eşit** çıkıyor. Testle kilitlendi.
+2. **Kalemde ürün adı istenmiyor.** Denetim: kodun modelden okuduğu alanların
+   tam listesi çıkarıldı, `ad` istemin zorunlu kıldığı ama kodun **hiç
+   okumadığı tek alan.** Bir market fişinin çıktısının ~%37'si.
+
+**Açık risk:** ürün adı çıktıdan kalkınca model, kalemin oranını ve
+kategorisini adı yazmadan seçiyor. Doğruluğa etkisi **ölçülmedi** — ŞOK ve
+Migros fişleriyle iki API çağrısı yeter. Geri alma yolu tek satır: isteme
+`ad` alanını geri koymak.
+
+İstem 8.392 → 9.136 bayta çıktı (~+220 giriş token), ama giriş prefill'de
+paralel işlendiği için süreye etkisi çıkıştaki −234 token'ın yanında ihmal
+edilebilir; maliyet de düşüyor (çıkış tokeni girişin 4 katı fiyatta).
+
+### Testin kendisi de izole edildi
+
+Bir test fonksiyonu çöktüğünde bütün paket susuyor, sonuç satırı hiç basılmıyor
+ve geriye kalan 150+ kontrol çalışmıyordu — araçta düzelttiğimiz hatanın test
+tarafındaki eşi. Artık her test kendi `try` bloğunda, çöken test bir `[HATA]`
+satırı olarak raporlanıyor.
+
+---
+
 ## 6. Bilinen sınırlar
 
 **Çok fişli fotoğraflar çalışmıyor.** 4 fişlik bir karede hiçbiri doğru
@@ -233,7 +350,7 @@ Açık sorular:
 - **Varsayılanlar sorulmadan değiştirilmiyor.** Ölçüm sunulur, kararı kullanıcı
   verir. (Model varsayılanı bir kez habersiz değiştirildi, geri alındı.)
 - **Testler ücretsiz/ücretli ayrımıyla.** `python test_fis.py` sahte sağlayıcıyla
-  çalışır, API'ye hiç istek gitmez — şu an **155 kontrol**. Gerçek fişler
+  çalışır, API'ye hiç istek gitmez — şu an **187 kontrol**. Gerçek fişler
   `--gorsel` ile, her görsel bir API çağrısı.
 - Her düzeltme için gerileme testi yazılıyor; gerekçe koda yorum olarak
   düşülüyor ki altı ay sonra "bu eşik neden böyle" sorusunun cevabı orada olsun.

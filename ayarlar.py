@@ -91,6 +91,26 @@ KARMA_KDV_BOLME = True
 BOLME_TOPLAM_TOLERANS_TL = 0.05
 BOLME_KDV_TOLERANS_TL = 0.10
 
+# Parça KDV'si belgede YAZMIYORSA sistem onu orandan türetiyor. O zaman Kapı 2
+# "belgedeki iki sayı tutuyor mu" değil, "bizim aritmetiğimiz fişin TOPKDV'sini
+# tutturuyor mu" sorusuna dönüyor.
+#
+# BİR KEZ 0,50'YE GEVŞETİLDİ, GERÇEK VERİYLE GERİ ALINDI.
+# Gevşetme gerekçesi şuydu: fişin TOPKDV'si satır satır yuvarlanarak toplanıyor,
+# 60 kalemde en kötü kayma 0,30 TL olabilir. Teoride doğru, pratikte yanlış:
+#
+#   9 gerçek fotoğrafla yapılan turda MACROCENTER fişinde model OLMAYAN bir
+#   %8 dilimi uydurdu: 285,00 (%1) + 965,00 (%8) + 88,06 (%20). Toplam
+#   1.338,06'yı tutturduğu için Kapı 1 geçti; türetilen KDV 88,98 iken belgenin
+#   TOPKDV'si 88,80'di, yani sapma 0,18 TL. 0,50'lik tolerans bunu KABUL ETTİ
+#   ve ÜÇ YANLIŞ masraf kodu üretti. 0,10 ile reddedilip tek "Uyarı" dönüyor —
+#   doğru davranış.
+#
+# Yani 0,10-0,50 bandına gerçek hatalar düşüyor; yuvarlama payı ise pratikte o
+# kadar büyümüyor (ŞOK fişinde türetilen KDV, TOPKDV'yi kuruşu kuruşuna
+# tutturmuştu). Tekrar gevşetmek isteyen önce bu vakayı açıklamalı.
+BOLME_KDV_TURETILMIS_TOLERANS_TL = 0.10
+
 # --- Masraf kodu atanamadığında ------------------------------------------
 # OCR projesinde ölçüldü: 16 gerçek fişin 9'unda kod atanamıyor (çoğunlukla
 # karma KDV). Bu bir hata değil, sık görülen normal bir sonuç. null yerine açık
@@ -134,15 +154,15 @@ UST_DUZEY_ADLARI = {
 #   İsmi değiştirmek   -> soldaki metni değiştirin ("date" -> "fisTarihi")
 #
 # Kullanılabilir iç adlar (kaynağı: masraf.fis_havuzu):
-#   sira         fotoğraftaki kaçıncı BELGE (1'den başlar). Karma KDV'li bir
-#                belgenin bütün parçaları AYNI numarayı taşır.
+#   sira         fotoğraftaki kaçıncı BELGE (1'den başlar). SUNUCU veriyor,
+#                modelden istenmiyor. Karma KDV'li bir belgenin bütün
+#                parçaları AYNI numarayı taşır.
 #   parca        o belgenin kaçıncı KDV parçası (1'den başlar)
 #   parca_sayisi belgenin kaç parçaya bölündüğü (bölünmediyse 1)
 #   belge_toplam belgenin genel toplamı — DİKKAT: bunu çıktıya koyarsanız her
 #                parçada tekrar eder; toplarsanız belge birden çok kez sayılır
 #   belge_kdv    belgenin TOPKDV'si (aynı uyarı geçerli)
 #   kdv_turetildi bu parçanın KDV'si belgede yazmıyordu, orandan hesaplandı
-#   konum        fişin fotoğraftaki yeri ("sol üst")
 #   saglayici    işletmenin ticari unvanı
 #   kod          Excel'den gelen ExpenseCode (atanamadıysa KOD_YOK_ISARETI)
 #   aciklama     Excel'den gelen ExpenseDescription, ya da kod yoksa sebebi
@@ -153,8 +173,9 @@ UST_DUZEY_ADLARI = {
 #   beklenen_kdv aritmetik kontrolün hesapladığı KDV (kontrol çalışmadıysa None)
 #   kategori     tespit edilen kategori ("otopark")
 #   tip          masraf tipi "P" / "Y"
-#   guven        modelin okuma güveni ("yuksek" / "orta" / "dusuk")
-#   gerekce      kategorinin neden seçildiği (parça bazında)
+#   guven        okuma güveni. Modelden İSTENMİYOR (modelin özgüveni ölçümde
+#                güvenilmez çıktı): "orta" başlar, kod bir sorun görürse
+#                "dusuk"a çeker.
 #   uyari_var    o fişte bir sorun var mı (true/false) — sebebi aciklama'da yazar
 #   uyarilar     aynı sorunların uzun metinleri (liste); ayrıntı isterseniz
 #
@@ -171,7 +192,6 @@ MASRAF_CIKTI_ALANLARI = [
     # olmadan hangi satırın hangi belgeden geldiği çıktıdan anlaşılmaz.
     ("index",              "sira"),
     ("part",               "parca"),
-    #("position",           "konum"),
     #("supplier",           "saglayici"),
     ("expenseCode",        "kod"),
     ("expenseDescription", "aciklama"),
@@ -188,7 +208,6 @@ MASRAF_CIKTI_ALANLARI = [
     # ("warnings",         "uyarilar"),   # bayrak yerine uzun metinler
     # ("partCount",        "parca_sayisi"),
     # ("vatDerived",       "kdv_turetildi"),
-    # ("reason",           "gerekce"),
     # DİKKAT: belge_toplam/belge_kdv her parçada TEKRAR EDER. Çıktıya koyup
     # toplarsanız aynı belgeyi birden çok kez saymış olursunuz.
     # ("documentTotal",    "belge_toplam"),
