@@ -31,8 +31,9 @@ Sunucular farklı portlarda: `main` 8765, `deneme` 8790 (`--port` ile).
 
 `.env` gitignore'da, worktree'ye elle kopyalandı.
 
-Son commit: `d9540f5` — "Dayanıklılık, çıkış tokenı ve gerçek fişle ölçüm".
-**Henüz push edilmedi.**
+Son iş: çok fişli fotoğrafı belge belge bölme (§5d), üç commit —
+`19156e8` motor, `8a148d8` bağlantı + istem, `34044b4` arayüz — ve bu kayıt.
+**Henüz push edilmedi** (`d9540f5`'ten beri hiçbiri).
 
 ---
 
@@ -79,6 +80,7 @@ sapma.
 | `ARKA_PLAN_KIRP` | `True` | Aşağıda. |
 | Varsayılan model | `gpt-4o` | **Kullanıcı kararı.** gpt-5.4 ölçümde daha iyi (ters duran fişte 4o yanlış, 5.4 doğru) ama maliyet tercihi kullanıcının. |
 | `VARSAYILAN_MAX_TOKEN` | `4000` | Tavansızken model bir fotoğrafta tekrara girip 16.384 token üretti (tek çağrı $0,17). Ölçülen en yüksek normal çıkış 927 token, yani 4000 dört kat pay bırakıyor. `--max-token 0` sınırı kaldırır. |
+| `BELGE_BOLME` | `True` | Çok fişli fotoğraf fiş fiş kesilip parçalar tek istekte gidiyor: aynı 4 fişin 3 fotoğrafında 12 belgenin 4'ü → 11'i doğru. `False` birebir bölmeden önceki boru hattı. Eşikler ve gerekçeleri §5d'de. |
 
 ### Arka planı kırpma
 
@@ -94,7 +96,9 @@ Parlaklıkla ayırmak işe yaramıyor — fiş beyaz, masa da beyaz. **Metin dok
 aranıyor: morfolojik gradyan (Pillow `MaxFilter - MinFilter`) + Otsu eşiği +
 satır/sütun profilleri. OpenCV gerekmedi. Alan %5'ten küçük ya da %92'den
 büyükse dokunulmuyor; bu sayede çok fişli fotoğrafta kendiliğinden devre dışı
-kalıyor ve elle kırpılmış fotoğraf ikinci kez kırpılmıyor.
+kalıyor ve elle kırpılmış fotoğraf ikinci kez kırpılmıyor. Çok fişli
+fotoğrafta bölmeden sonra her parça ayrıca kırpılıyor; tek fişlik parçada
+%92 kuralı artık engel değil (§5d).
 
 ---
 
@@ -184,6 +188,12 @@ daha kolay gözden kaçar.
 | Kapı 2 toleransını türetilmiş KDV'de 0,50'ye gevşetmek | **Denendi ve geri alındı.** Gerekçe teorikti (yuvarlama payı); gerçek veride uydurulmuş bir `%8` dilimini kabul edip üç yanlış kod üretti. Bkz. §5b. |
 | Kalem listesini tamamen kaldırmak | Karma KDV bölmesini öldürür: kalemleri Python topluyor, çünkü modelin toplamasına güvenilmiyor. |
 | Çözünürlüğü artırıp çok fişli fotoğrafı kurtarmak | OpenAI görseli zaten 2048'e indiriyor; daha yüksek çözünürlük modele hiç ulaşmıyor. Çözüm kadraj, piksel değil. |
+| Çok fişli fotoğrafta her parça için ayrı istek (N istek) | **Ölçüldü:** doğruluk tek istekle aynı (11/12), maliyet %50 fazla ($0,035'e karşı $0,023), sırayla daha yavaş; paralel yapmak thread, 429 geri çekilmesi ve `sys.exit` düzeltmesi isterdi. Üstelik fiş ile slibi farklı parçalara düşerse ayrı istekte model onları birleştiremez. Bkz. §5d. |
+| Bölmeyi kırpmanın profil kuralıyla yapmak (göreli eşik) | **Ölçüldü:** 9 fotoğrafın 2'si doğru bölündü. Fiş kendi içinde de boş bantlar taşıyor; satır ekseni tek fişi 4-6 parçaya bölüyordu. |
+| Şerit sınavını bütün görsele göre ölçmek | **Ölçüldü:** kırpma kapalıyken 4 tek fişli fotoğrafın 4'ü de 3-5 parçaya bölünüyordu. Metin bölgesine göre ölçülüyor. |
+| Çöp parçayı (POS cihazı, kablo) yoğunlukla ayıklamak | **Ölçüldü:** çöp parça en yoğun bloğun %60'ı, gerçek ERGÜNEY fişi %52-56'sı — ayıran bir eşik yok. Çöp parçayı istemdeki kural ve arayüzdeki küçük resim karşılıyor. |
+| Fiş olamayacak kadar ince bloğu atıp bölmeye devam etmek | Uzun ince bir fiş hiçbir parçaya girmeden **sessizce kaybolurdu**. İnce blok bölmeyi tümden iptal ediyor. |
+| Image.jpg'yi de doğru bölmek için eşikleri gevşetmek | Aynı 9 fotoğrafa daha sıkı uydurmak olurdu (§8). Bugün 0/4 iken bölmeyle 3/4; kalan hata arayüzde görünüyor. |
 
 ---
 
@@ -357,17 +367,144 @@ kaldırmalar ölçülmeden yapılmıştı, artık ölçüldü.
   girmedi, yani tavanın döngüyü kestiği değil fotoğrafın okunabildiği
   gözlendi. Tavan bundan sonrası için sigorta.
 
+## 5d. Çok fişli fotoğrafı belge belge bölme
+
+§5c'nin kanıtıyla yapıldı (aynı 4 fiş tek tek 4/4, bir arada kullanılamaz).
+Kullanıcı kararları: **önce ölç, sonra kur**; bölme arayüzde **gösterilsin**;
+eldeki 9 fotoğrafla devam, karşılığında her şey **hızla geri alınabilir** olsun.
+
+### Önce ölçüldü: tek istek mi, N istek mi?
+
+Açık soru şuydu: çoklu karedeki bozulmanın sebebi çözünürlük mü, yoksa modelin
+4 belgeyi tek cevapta yönetememesi mi? Parçalar ücretsiz kesilip üç yol
+karşılaştırıldı (gpt-4o, aynı 4 fişin 3 fotoğrafı, 17 çağrı, $0,22):
+
+| | A — bütün kare | **B — N parça, tek istek** | D — N parça, N istek |
+|---|---|---|---|
+| Doğru okunan belge | 4/12 | **11/12** | 11/12 |
+| Uydurulan / yanlış belge | 9 | **2** | 2 |
+| Kodlanan kayıt | 8 | **12** | 12 |
+| Ortalama süre (yalnızca API) | 9,2 sn | **10,5 sn** | 13,8 sn (sırayla) |
+| Fotoğraf başına | $0,016 | **$0,023** | $0,035 |
+
+Sebep **çözünürlükmüş**: OpenAI her görseli ayrı karolara böldüğü için parçaları
+tek istekte göndermek kazancın tamamını veriyor (fiş başına kısa kenar 192-235
+px → 353-571 px). B seçildi: D ile aynı doğruluk, daha ucuz, daha hızlı, thread
+gerektirmiyor, `masraf.py`'ye dokunmuyor. §7'deki eski "~$0,054" tahmini N ayrı
+istek varsayıyordu, üç kat abartılıydı.
+
+### Bölme kuralı — ve yanlış çıkan varsayım
+
+§7 "`_metin_kutusu`'nun sütun profili zaten fişler arası boşlukları görüyor"
+diyordu. **Yanlıştı:** mevcut göreli eşikle koşu-bulmaya çevrilince 9 fotoğrafın
+2'si doğru bölündü. Fiş kendi içinde de boş bantlar taşıyor (başlık / kalemler /
+toplam arası); satır ekseni tek fişi 4-6 parçaya bölüyordu. Çalışan kural üç
+parçadan oluşuyor (`gpt_gorsel._bolme_ekseni`):
+
+1. **Mutlak boşluk:** profil değeri ≤ 20/255 ise orası masa.
+2. **Şerit sınavı:** yan yana fişler şerittir. Bölme ekseni boyunca en geniş
+   blok, metin bölgesinin öbür boyutunun yarısını geçerse o eksende bölünmez.
+   Doğru bölmeler 0,21-0,48; tek fişi bantlarına ayıracak yanlış eksen
+   0,63-2,80. Sınav **metin bölgesine** göre ölçülüyor, bütün görsele göre
+   değil: bütün görsele göre ölçünce kırpma kapalıyken 4 tek fişli fotoğrafın
+   4'ü de 3-5 parçaya bölünüyordu (ölçüldü).
+3. **İnce parça sınırı:** en ince blok metin boyunun onda birinden inceyse
+   bölme iptal. Bunu test paketinin kendi tek fiş görseli yakaladı: tek fişe
+   kırpılmış dar görselde boşluk eşiği ~4 piksele iniyor ve **kelime
+   aralıkları** kesim yeri sayılıyordu (0,084'lük üç sütun). Gerçek bölmelerde
+   en ince blok 0,117, gerçek fişlerde 0,164-0,203. Boşluk genişliği bu ayrımı
+   yapamıyor: fişler arası en dar boşluk (~14 px) kelime aralığıyla (~13 px)
+   neredeyse aynı.
+
+İki eksen de aday çıkarsa (ızgara) ya da 6'dan fazla parça çıkarsa bölme yok.
+Yönetici kural karma KDV'deki gibi: **şüphede bölme yok** — bugünkü davranışa
+dönülür, en kötü durumda kazanç olmaz, zarar olmaz.
+
+| | (1) | (2) | (3) | (4) | (5) | (6) | (7) | (8) | Image |
+|---|---|---|---|---|---|---|---|---|---|
+| gerçek belge | 2 | 1 | 1 | 1 | 1 | 4 | 4 | 4 | 4 |
+| bölme | **2** | **1** | **1** | **1** | **1** | **4** | **4** | **4** | 3 |
+
+**Sayı içeriği gizleyebiliyor.** Parçalar tek tek gözle incelendi: (1), (6),
+(7), (8)'de her parça tam olarak bir bütün fiş ve POS slibi fişiyle aynı
+parçada. Image.jpg'deki "3" ise sanıldığı gibi zararsız bir az-bölme değil:
+1 doğru fiş + 3 fişin birleştiği bir parça + **POS cihazı ve kablodan oluşan,
+fiş olmayan bir parça.** Model o parçadan kayıt üretmedi.
+
+### Parça başına kırpma
+
+Bölme kırpmanın önünü de açıyor: çok fişli karede %92 kuralına takılan kırpma,
+tek fişlik parçada normal çalışıyor. Dağınık masadaki Image.jpg bütün kare
+olarak **hiç kırpılamıyordu** (%93), parçalarının üçü de kırpıldı. Parça kırpma
+çoğu zaman hem çözünürlüğü artırıyor hem tokeni düşürüyor (Image (8): 3.060 →
+2.720 görsel tokenı).
+
+### Gerçek boru hattında doğrulama
+
+İstemdeki yeni paragraf ("parçalar tek fotoğraftan kesildi; bölünmüş görünen
+belge ve ayrı parçaya düşen POS slibi tek kayıttır") Adım 0'da yoktu; commit'ten
+önce ölçüldü (3 çağrı, $0,07): (8) 4/4, (6) 4/4 ve 6/6 kodlu, Image.jpg 3/4 —
+B ile aynı. Image.jpg'de Adım 0'da çıkan "TANIL İNCİ" kaydı (kart sahibinin
+adından uydurulan, slibin çift sayılması) bu sefer çıkmadı; tek koşu, kanıt
+sayılmıyor.
+
+Bu turun bir yan bulgusu "kalemleri Python toplar" kararını doğruladı:
+MACROCENTER'da modelin kendi kırılımı 856,19 / 481,87; Python kalemlerden
+856,16 / 481,90 buldu — fişte yazan bu. O cevap fikstür olarak testte duruyor.
+
+### Süre ve maliyet
+
+- Yerel hazırlık **+0,3-0,45 sn** (bölme, parça kırpma, JPEG). Gönderilen gövde
+  **küçülüyor** (Image (6): 6,4 → 4,6 MB), çünkü fişler arasındaki masa atılıyor.
+- Görsel tokenı 765 → 3.000-4.400; ön işleme uzuyor. Çok fişli fotoğraflar
+  birkaç saniye daha yavaş, fotoğraf başına ~$0,016 → ~$0,024.
+- **Tek fişli fotoğrafta hiçbir şey değişmiyor:** istek birebir aynı (testle
+  kilitli), hazırlık süresi aynı.
+
+### Arayüzde görünür
+
+Karma KDV'de yanlış bölmeyi aritmetik yakalıyor; burada öyle bir kapı yok,
+yanlış kesimi yakalayacak tek şey göz. Fotoğraf bölündüyse sonucun üstünde
+parçaların küçük resimleri çiziliyor (uzun kenar 480 px; tam boy geri
+gönderilmiyor): "dört fiş, dört parça, dört kayıt" bakışta doğrulanıyor.
+Birleşik bir parça geniş, çöp bir parça fiş olmayan bir şey olarak görünüyor.
+Gerçek küçük resimlerle tarayıcıda denendi.
+
+### Geri almak
+
+| Katman | Nasıl |
+|---|---|
+| Davranış | `gpt_gorsel.BELGE_BOLME = False` — birebir bölmeden önceki boru hattı (testle kilitli) |
+| Kod | Üç commit, her biri tek başına `git revert` edilebilir: `19156e8` motor, `8a148d8` bağlantı + istem, `34044b4` arayüz |
+
+### Testler
+
+193 → 244 kontrol. 9 gerçek fotoğrafın ve 4 sentetik vakanın metin profilleri
+`test_bolme_profilleri.json`'da: kural fotoğraf ve API olmadan sınanıyor
+(fotoğrafların kendisi depoda yok; profilden metin, tutar ya da unvan
+çıkarılamaz). Gerçek bir 4 fişlik model cevabı da fikstür olarak duruyor.
+**Her yeni testin, düzeltmesi geri alınınca ya da kaynağı mutasyona
+uğratılınca düştüğü doğrulandı** (16 deneme, hiçbiri kör değil).
+
 ---
 
 ## 6. Bilinen sınırlar
 
-**Çok fişli fotoğraflar çalışmıyor.** §5c'de 4 fotoğrafla ölçüldü: belge sayısı
-yanlış (4 fişe 5 diyor), olmayan işletmeler uyduruluyor, tutarlar 10 kat
-şaşabiliyor. Sebep çözünürlük: 3024×4032'lik fotoğraf modele fiilen 1024×768
-olarak gidiyor, dört fiş bu genişliği paylaşınca her birine ~250 piksel düşüyor.
-Kırpma burada devreye girmiyor çünkü fişler kareyi zaten dolduruyor.
+**Çok fişli fotoğraf: yalnızca yan yana, arası boş dizilmiş fişler bölünüyor**
+(§5d). Eşikler 9 fotoğrafa bakılarak seçildi, yeni fotoğraflarda doğrulanmadı.
+Bilinen durumlar:
+- **Birbirine değen / üst üste binen fişler** aynı parçada kalıyor (Image.jpg'de
+  3 fiş). O parça eskisi gibi düşük çözünürlükte okunuyor; GÜRMEN'in tutarı
+  orada yine 1.426,80 okundu.
+- **Fiş olmayan nesneler** (POS cihazı, kablo) ayrı bir parça olabiliyor; model
+  onu atlıyor, arayüzde görünüyor.
+- **Izgara düzeni** (2×2 gibi) belirsiz sayılıp hiç bölünmüyor.
+- **Fişinden ayrı parçaya düşen POS slibi hiç test edilmedi** — 9 fotoğrafın
+  hiçbirinde slip fişinden ayrı düşmedi. İstemde tek kayıt kuralı var.
+- Çok fişli fotoğraf birkaç saniye daha yavaş (görsel tokenı artıyor).
+
 **Daha yüksek çözünürlüklü çekmek çözmez** (2048 sınırı zaten devrede); kadraj
-çözer — aynı fişler tek tek çekildiğinde 4/4 doğru okunuyor.
+çözer. Fişleri tek tek çekmek hâlâ en güvenilir yol (§5c: 4/4).
 
 **Katalog kapsamı asıl darboğaz.** `%1` oranı 22 kategoriden sadece 7'sinde var
 (P tarafında): `saglik`, `kirtasiye`, `temizlik_yikama`, `yurtici_seyahat`,
@@ -383,7 +520,10 @@ kodsuz kalıyor.
 Bunların çözümü kodda değil, muhasebenin Excel'i genişletmesinde.
 
 **Model okuma hataları (kırpmadan sonra da kalanlar):**
-- Çok fişli karede uydurulan işletme adları ve 10 kat şaşan tutarlar (§5c)
+- Çok fişli karede uydurulan işletme adları ve 10 kat şaşan tutarlar (§5c) —
+  bölmeyle 3 fotoğrafta 9 yanlış belgeden 1'e indi (§5d); birleşik parçada sürüyor
+- Karma bölme çok fişli fotoğrafta kırılgan: MACROCENTER, bölmeli 4 koşunun
+  yalnızca birinde kodlandı, diğerlerinde kapılar reddetti (yanlış kod üretilmedi)
 - Karma fişte olmayan bir KDV dilimi uydurma (MACROCENTER `%8`) — Kapı 1/2
   yakalıyor ama kayıt "Uyarı"ya düşüyor
 - Migros (eski test fişi): tarih 28/02/2023 iken 2023-02-20 okundu
@@ -396,36 +536,26 @@ hata — `hasWarning` false kalıyor.
 
 ## 7. Sırada ne var
 
-### Bir sonraki adım: fotoğrafı fiş fiş bölüp ayrı istek atmak
+### Yapıldı: çok fişli fotoğrafı belge belge bölme (§5d)
 
-**ONAY BEKLİYOR.** Kullanıcı "oraya geçmeden önce beni bekle" dedi; o günden
-beri kırpma, karma KDV, dayanıklılık ve token kısma yapıldı ama bu adıma
-geçilmedi. **Bugün tek fotoğraf = tek istek = tek görsel** (testle doğrulandı).
-
-Gerekçe artık ölçülü (§5c): aynı 4 fiş tek tek çekildiğinde **4/4 doğru**, bir
-arada çekildiğinde neredeyse tamamen yanlış. Tek fişe kırpılmış GÜRMEN de
-0/3 → 3/3 olmuştu.
-
-| | Bugün | Fiş fiş bölünce (tahmin) |
-|---|---|---|
-| İstek | 1 | fiş sayısı kadar (4) |
-| Maliyet | $0,018 | ~4 × $0,0136 = **$0,054** |
-| Süre | ~9 sn | paralel atılırsa ~5 sn, sırayla ~18 sn |
-| Doğruluk | kullanılamaz | tek fişli ölçümde 4/4 |
-
-Yani karşılaştırma "3 kat pahalı ama doğru" ile "ucuz ama kullanılamaz"
-arasında. Çözülmesi gereken teknik iş: fotoğrafta fişleri **ayırmak**
-(`_metin_kutusu`'nun sütun profili zaten fişler arası boşlukları görüyor, çok
-fişli karede kırpmayı devre dışı bırakan da o) ve kayıtları tek çıktıda
-birleştirirken `index` numaralamasını korumak.
+Onay bekleyen bu adım yapıldı. Sıradaki doğal adım **yeni fotoğraflarla
+doğrulama**, çünkü eşikler 9 fotoğrafa göre seçildi. Özellikle görülmesi
+gerekenler: birbirine değen fişler, fişinden ayrı düşen POS slibi (hiç test
+edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
+`test_bolme_profilleri.json`'a yeni vaka eklemek ücretsiz: fotoğrafın profili
+çıkarılıp beklenen kararla yazılıyor, fotoğrafın kendisi depoya girmiyor.
 
 ### Daha küçük açık işler
 
 - **`main` dalında commit edilmemiş değişiklik var**: `GORSEL_DETAYI = "high"`
   ve bir test düzeltmesi. `deneme` birleştirilirken çakışacak.
-- `deneme` `main`'den 7 commit ileride, birleştirme yapılmadı.
+- `deneme` `main`'den ileride (karma KDV, kırpma, dayanıklılık, bölme),
+  birleştirme yapılmadı.
 - `kirilim_al`'ın döndürdüğü `kaynak` hiçbir yerde kullanılmıyor (`_kaynak`).
 - Kategori seçimi sessizce yanlış olabiliyor (§6) — bunun bir kontrolü yok.
+- Karma bölme çok fişli fotoğrafta kırılgan (MACROCENTER, §6) — ayrı iş.
+- `Image.getdata()` Pillow 14'te (2027-10) kalkıyor; kırpma ve bölme profili
+  onu kullanıyor (`get_flattened_data`'ya geçilmeli).
 
 ### Kullanıcıya sorulacaklar
 
@@ -443,7 +573,7 @@ birleştirirken `index` numaralamasını korumak.
 - **Varsayılanlar sorulmadan değiştirilmiyor.** Ölçüm sunulur, kararı kullanıcı
   verir. (Model varsayılanı bir kez habersiz değiştirildi, geri alındı.)
 - **Testler ücretsiz/ücretli ayrımıyla.** `python test_fis.py` sahte sağlayıcıyla
-  çalışır, API'ye hiç istek gitmez — şu an **193 kontrol**. Gerçek fişler
+  çalışır, API'ye hiç istek gitmez — şu an **244 kontrol**. Gerçek fişler
   `--gorsel` ile, her görsel bir API çağrısı.
 - Her düzeltme için gerileme testi yazılıyor; gerekçe koda yorum olarak
   düşülüyor ki altı ay sonra "bu eşik neden böyle" sorusunun cevabı orada olsun.
@@ -460,3 +590,15 @@ birleştirirken `index` numaralamasını korumak.
 - **Ücretli ölçüm önce ücretsiz kanıtla destekleniyor.** Sahte sağlayıcıyla
   kanıtlanabilen şey (kaç istek atıldığı, hangi gövde gittiği) API parasıyla
   ölçülmüyor.
+- **Sayı doğru, içerik yanlış olabilir.** Bölme kararları sayıyla 8/9 idi;
+  parçalar gözle açılınca Image.jpg'nin "3"ünün içinden fiş olmayan bir parça
+  çıktı. Görsel bir işin sonucu görselle doğrulanıyor.
+- **Test kendi standart girdisinde kusur bulursa test değil kod düzeltilir.**
+  Test paketinin tek fiş görseli bölücüde ölçeğe bağlı bir kusuru ortaya
+  çıkardı; görseli değiştirmek kolaydı ama kusuru saklardı.
+- **Eksene göre ölçeklenen eşiklere dikkat.** `BOLME_MIN_BOSLUK` eksenin %1,5'i;
+  dar görselde birkaç piksele iniyor. Ayrımı yapan özellik (blok inceliği)
+  tahminle değil, iki sınıfın ölçümüyle bulundu.
+- **Ücretsiz kısım önce doğrulanıyor.** Parçalar kontak sayfalarında gözle
+  incelenmeden API'ye para harcanmadı; yeni istem paragrafı da commit'ten önce
+  ölçüldü.

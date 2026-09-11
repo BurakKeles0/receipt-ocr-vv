@@ -7,7 +7,8 @@ istemcisi de var.
 Zincir:
 
 ```
-fotoğraf → EXIF düzeltme → arka planı kırpma → model → JSON → KDV kontrolü
+fotoğraf → EXIF düzeltme → arka planı kırpma → belge belge bölme
+        → model (parçalar tek istekte) → JSON → KDV kontrolü
         → Excel'den masraf kodu → kayıtlar
 ```
 
@@ -25,14 +26,15 @@ olmayan bir masraf kodu uydurması, vergiye giden bir alanda kabul edilemezdi.
 Python 3.13 yeterli. **Zorunlu bağımlılık yok** — kod yalnızca standart
 kütüphaneyi kullanır (xlsx okuma dahil, `zipfile` + `ElementTree` ile).
 
-Tek isteğe bağlı paket EXIF dönüşü düzeltmesi için:
+Tek isteğe bağlı paket Pillow; EXIF dönüşü düzeltmesi, arka plan kırpma ve
+çok fişli fotoğrafı bölme için:
 
 ```bash
 pip install pillow
 ```
 
-Kurulu değilse araç yine çalışır, bir kez uyarı verir (bkz. *EXIF* bölümü —
-kurmanız önerilir).
+Kurulu değilse araç yine çalışır; EXIF düzeltmesi, kırpma ve bölme atlanır
+(EXIF için bir kez uyarı verir — kurmanız önerilir).
 
 API anahtarı, bu klasördeki `.env` dosyasında:
 
@@ -64,6 +66,9 @@ için terminalde Ctrl+C.
   `fis_kullanici_istemi.txt` dosyalarından okunur, cevap her zaman JSON'dur
 - Sonuç **Liste** (kartlar) ya da **JSON** olarak görüntülenir; JSON indirilebilir
   ve kopyalanabilir
+- Fotoğraf fiş fiş bölündüyse sonucun üstünde **parçaların küçük resimleri**
+  görünür: her parçada tek bir fiş olmalı (bkz. *Çok fişli fotoğrafı belge
+  belge bölme*)
 - Gelişmiş ayarlarda model, masraf tipi ve **sistem istemi** var
   Sistem istemi kutusu `fis_sistem_istemi.txt` içeriğiyle dolu gelir; üstünde
   oynarsan yalnızca o istek için geçerli olur (kalıcı değişikliği dosyada yap).
@@ -234,10 +239,10 @@ MASRAF_CIKTI_ALANLARI = [
 Alan **eklemek** için satır ekleyin, **çıkarmak** için başına `#` koyun,
 **sıralamak** için satırı taşıyın, **adlandırmak** için soldakini değiştirin.
 
-Kullanılabilir iç adlar: `sira`, `parca`, `parca_sayisi`, `konum`, `saglayici`,
-`kod`, `aciklama`, `tarih`, `toplam`, `kdv`, `oran`, `beklenen_kdv`,
-`kategori`, `tip`, `guven`, `gerekce`, `kdv_turetildi`, `uyari_var`,
-`uyarilar`, `belge_toplam`, `belge_kdv`.
+Kullanılabilir iç adlar: `sira`, `parca`, `parca_sayisi`, `saglayici`, `kod`,
+`aciklama`, `tarih`, `toplam`, `kdv`, `oran`, `beklenen_kdv`, `kategori`,
+`tip`, `guven`, `kdv_turetildi`, `uyari_var`, `uyarilar`, `belge_toplam`,
+`belge_kdv`.
 
 > **`belge_toplam` ve `belge_kdv`'ye dikkat:** bunlar belge geneline aittir ve
 > bölünmüş bir belgenin HER parçasında tekrar eder. Çıktıya koyup toplarsanız
@@ -247,7 +252,8 @@ Tanınmayan bir iç ad yazarsanız program açık hata verir — ve test paketi 
 API parası harcamadan yakalar.
 
 Arayüzdeki kartlar bu yapılandırmadan **etkilenmez**: sunucu, ekran için ayrıca
-sabit adlı bir `gorunum` paketi gönderir.
+sabit adlı bir `gorunum` paketi gönderir. Bölünen fotoğrafın parça
+önizlemeleri de ayrı gelir (`parcalar`), indirilen JSON'a karışmaz.
 
 ---
 
@@ -266,6 +272,7 @@ sabit adlı bir `gorunum` paketi gönderir.
 | `fis_kullanici_istemi.txt` | Kullanıcı istemi + 22 kategori listesi |
 | `fis_sema.json` | Yapılandırılmış çıktı şeması (ileride kullanmak için) |
 | `test_fis.py` | Test paketi |
+| `test_bolme_profilleri.json` | Bölme kuralının gerileme fikstürü: 9 gerçek fotoğrafın metin profilleri |
 | `data/Masraf Listesi.xlsx` | Masraf kodu kataloğu (151 satır) |
 
 `katalog.py` ve `metin.py`, OCR projesinden (`PycharmProjects/OCR`) neredeyse
@@ -433,10 +440,45 @@ küçültülmüş bir kopyada yapılıyor (~0,3 sn), kırpma tam çözünürlük
 
 Güvenlik sınırları: tespit edilen alan %5'ten küçükse (fişi kesme riski) ya da
 %92'den büyükse (kırpacak boş alan yok) dokunulmuyor. Çok fişli bir fotoğrafta
-fişler kareyi zaten doldurduğu için kırpma devreye girmiyor — orada kazanç
-sağlamak için fotoğrafı fiş fiş bölmek gerekir, o henüz yapılmadı.
+fişler kareyi zaten doldurduğu için kırpma bütün karede devreye girmiyor;
+fotoğraf fiş fiş bölündükten sonra her parça ayrıca kırpılıyor (aşağıda).
 
 Kapatmak için `gpt_gorsel.ARKA_PLAN_KIRP = False`.
+
+### Çok fişli fotoğrafı belge belge bölme
+
+Dört fiş tek karede olunca OpenAI'nin 768 piksellik bütçesini paylaşıyor; fiş
+başına ~200 piksel düşüyor ve model işletme adı uydurmaya, tutarları 10 kat
+şaşırmaya başlıyor. Aynı fişler tek tek çekildiğinde 4/4 doğru okunuyordu.
+
+Artık fotoğraf **fiş fiş kesiliyor** ve parçalar **tek istekte ayrı görseller**
+olarak gidiyor. OpenAI her görseli ayrı karolara böldüğü için her fiş kendi
+bütçesini alıyor (fiş başına 353-571 px).
+
+**Ölçüm** (gpt-4o, aynı 4 fişin 3 fotoğrafı):
+
+| | Doğru okunan belge | Fotoğraf başına |
+|---|---|---|
+| Bütün kare | 4/12 | $0,016 |
+| **Parçalar, tek istek** | **11/12** | **$0,023** |
+| Parçalar, ayrı istekler | 11/12 | $0,035 |
+
+Fişler **metin dokusunun** sütun/satır profilinden ayrılıyor (kırpmayla aynı
+maske). Kural bilerek temkinli: yan yana dizilmiş, arası boş fişleri böler;
+tek bir fişi bantlarına ya da sütunlarına ayırmaz; belirsizse (ızgara, 6'dan
+fazla parça, fiş olamayacak kadar ince parça) **hiç bölmez** — o zaman boru
+hattı birebir eskisi gibi. 9 gerçek fotoğrafın 8'inde doğru bölüyor, tek fişli
+hiçbir fotoğrafı bölmüyor. Bölünen her parça ayrıca kırpılıyor.
+
+**Tek fişli fotoğrafta hiçbir şey değişmez:** istek bölmeden öncekiyle birebir
+aynı (testle kilitli). Çok fişli fotoğraf birkaç saniye daha yavaş.
+
+Bölmenin doğruluğunu sınayan aritmetik bir kapı yok, o yüzden **arayüzde
+görünür:** sonucun üstünde parçaların küçük resimleri çıkıyor. İstemde de bir
+savunma var: bölünmüş görünen belge ve ayrı parçaya düşen POS slibi tek kayıt.
+
+Kapatmak için `gpt_gorsel.BELGE_BOLME = False`. Gerekçeler ve ölçümlerin
+tamamı: KARARLAR.md §5d.
 
 ### Modelin masraf kodu üretmemesi
 
@@ -450,9 +492,9 @@ Sistem isteminde:
 
 - Belgeler yan yana, üst üste, ters ya da eğik olabilir; her biri ayrı kayıttır
 - **Fiş + POS slibi tek kayıttır** — slip ödeme belgesidir, ayrı masraf değil
-- Kesik/bulanık belge de listeye girer ama `guven="dusuk"`
-- Her kayıtta `konum` alanı ("sol üst"), hangi kaydın hangi fiş olduğunu
-  eşleştirmek için
+- Birden fazla görsel gelirse bunlar tek fotoğraftan kesilmiş parçalardır;
+  bölünmüş görünen belge ve ayrı parçaya düşen slip tek kayıttır
+- Kesik/bulanık belge de listeye girer; okunamayan alanlar `null` kalır
 
 ---
 
@@ -487,9 +529,12 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **74 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
-katalog, KDV tutarlılık kontrolü, yapılandırılabilir çıktı biçimi, JSON modu ve
-uyarlama döngüsü, EXIF düzeltmesi, arayüz uçları, istem dosyaları.
+gitmez. Şu an **244 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
+biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
+**çok fişli fotoğrafı bölme** (9 gerçek fotoğrafın profilleriyle — fotoğrafsız
+ve API'siz), kusurlu model çıktısına dayanıklılık, arayüz uçları, istem
+dosyaları.
 
 Gerçek fişlerle (**ücretli** — her görsel bir API çağrısı):
 
@@ -504,24 +549,23 @@ ekleyebilirsiniz.
 
 ## Bilinen sınırlar / yapılmayanlar
 
-- **Görsel hiç küçültülmüyor**, ne komut satırında ne arayüzde. Fotoğraf tam
-  çözünürlükte gider, yalnızca EXIF dönüşü uygulanır. Ölçüldü: **token açısından
-  fark yok** — 4032×3024 ve 2048×1536 aynı görsel için ikisi de 784 token,
-  çünkü OpenAI görseli zaten kendi tarafında 2048'e indirip öyle işliyor.
-  Küçültmenin tek kazancı yükleme boyutuydu (gerçek telefon fotoğrafı 3-6 MB
-  olabiliyor); buna karşılık OCR projesinde ölçülmüş bir risk var: küçültmek
-  metni bozabiliyor (1400px'te "TOPLAM" → "OPLA"). Token kazandırmadığı için
-  risk almaya değmedi.
-- **Fişin etrafını kırpma yapılmıyor.** OCR projesinde boş masayı kırpmak
-  çözünürlüğü koruyarak piksel sayısını düşürüyordu; OpenCV gerektirdiği için
-  eklenmedi (aracın bağımlılıksız olma özelliği giderdi).
-- **Fiş modunda tek seferde bir fotoğraf** işlenir. Birden fazlasını tek isteğe
-  koymak "hangi fiş hangi fotoğraftaydı" bilgisini kaybettirirdi.
+- **Görsel küçültülmüyor.** Fotoğraf tam çözünürlükte gider; yalnızca EXIF
+  dönüşü, arka plan kırpma ve (çok fişliyse) bölme uygulanır. Ölçüldü: token
+  açısından fark yok — 4032×3024 ve 2048×1536 aynı görsel için ikisi de 784
+  token, çünkü OpenAI görseli zaten kendi tarafında 2048'e indiriyor. Küçültmek
+  ise metni bozabiliyor (OCR projesinde 1400px'te "TOPLAM" → "OPLA").
+- **Çok fişli fotoğrafta yalnızca yan yana, arası boş dizilmiş fişler
+  bölünür.** Birbirine değen ya da üst üste binen fişler aynı parçada kalır ve
+  eskisi gibi düşük çözünürlükte okunur; ızgara düzeni hiç bölünmez. Bölme
+  eşikleri 9 fotoğrafa göre seçildi. En güvenilir yol hâlâ fişleri tek tek
+  çekmek.
+- **Fiş modunda tek seferde bir fotoğraf** işlenir (içinde birden çok fiş
+  olabilir). Birden fazla fotoğrafı tek isteğe koymak "hangi fiş hangi
+  fotoğraftaydı" bilgisini kaybettirirdi.
 - **%18 KDV kod alamaz.** Türkiye %18'den %20'ye geçti, Excel'de %18 satırı yok;
   böyle bir fiş "listede yok" uyarısı alır.
 - **Masraf tipi (P/Y) fişten okunmaz**, dışarıdan verilir (`--tip`, arayüzde
   açılır liste, varsayılan `P`).
-- **Git deposu değil.** Sürüm takibi istenirse `git init` yeterli; `.gitignore`
-  hazır.
-- Gerçek fiş fotoğraflarıyla geniş bir doğruluk ölçümü yapılmadı; yukarıdaki
-  ölçümler sentetik test görselleri ve OCR projesinden devralınan bulgulardır.
+- Gerçek fotoğraflarla ölçüm küçük örneklemde: 9 fotoğraf, aynı 4 fiş
+  (KARARLAR.md §5c, §5d). Farklı işletmeler, ışık ve dizilimlerle geniş bir
+  doğruluk ölçümü yapılmadı.
