@@ -97,6 +97,7 @@ def sahte_saglayici(hatalar=(), icerik=None, bitis=None):
             for parca in mesaj.get("content") or []:
                 if isinstance(parca, dict) and parca.get("type") == "image_url":
                     kayit["_detay"] = parca["image_url"].get("detail")
+                    kayit["_gorsel_sayisi"] = kayit.get("_gorsel_sayisi", 0) + 1
         cagrilar.append(kayit)
         if kalan:
             kod, mesaj = kalan.pop(0)
@@ -463,6 +464,147 @@ def test_kirpma():
 
     # 7) Otsu eşiği: tek renkli histogramda çökmemeli
     kontrol("Otsu boş histogramda çökmüyor", gpt_gorsel._otsu_esigi([0] * 256) == 0)
+
+
+def _seritli_gorsel(seritler, g=1200, y=1600, arka=(238, 238, 238)):
+    """Yan yana fişleri taklit eden, her biri ayrı metin şeridi olan görsel.
+
+    _metinli_gorsel'den şerit şerit kuruluyor; seritler: [(x0, y0, x1, y1), ...].
+    """
+    from PIL import Image
+    im = Image.new("RGB", (g, y), arka)
+    for x0, y0, x1, y1 in seritler:
+        g_, y_ = x1 - x0, y1 - y0
+        im.paste(_metinli_gorsel(g_, y_, (0, 0, g_ - 1, y_ - 1)), (x0, y0))
+    return im
+
+
+def test_bolme():
+    baslik("13) Fotoğrafı belge belge bölme")
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        kontrol("Pillow kurulu (bölme için gerekli)", False, "pip install pillow")
+        return
+
+    def uri(im):
+        return "data:image/jpeg;base64," + base64.b64encode(_bayt(im)).decode()
+
+    def boyut(data_uri):
+        return Image.open(io.BytesIO(base64.b64decode(data_uri.split(",", 1)[1]))).size
+
+    # 1) ALTIN EŞİTLİK. Tek fişli fotoğraf bölmenin N==1 durumu: çıktısı
+    #    bölmesiz boru hattınınkiyle (gorseli_data_uri_yap) BİREBİR aynı olmalı.
+    tek = uri(_metinli_gorsel(1200, 1600, (500, 300, 760, 1300)))
+    parcalar, notu = gpt_gorsel.gorsel_parcalari(tek)
+    kontrol("tek fiş tek parça kalıyor", len(parcalar) == 1, notu)
+    kontrol("tek fişte çıktı bölmesiz boru hattıyla birebir aynı",
+            parcalar == [gpt_gorsel.gorseli_data_uri_yap(tek)])
+
+    # 2) Yan yana dört fiş. Boyları farklı: parçaların sırası da sınansın.
+    dort = uri(_seritli_gorsel([(60, 150, 300, 1450), (360, 150, 600, 1250),
+                                (660, 150, 900, 1050), (960, 150, 1140, 850)]))
+    parcalar, notu = gpt_gorsel.gorsel_parcalari(dort)
+    boylar = [boyut(p) for p in parcalar]
+    kontrol("yan yana dört fiş dört parçaya bölündü", len(parcalar) == 4, notu)
+    kontrol("parçalar soldan sağa sırada",
+            [h for _, h in boylar] == sorted((h for _, h in boylar), reverse=True), boylar)
+    kontrol("her parça tek bir şerit kadar dar", all(w < 400 for w, _ in boylar), boylar)
+    kontrol("hiçbir parça orijinalden büyük değil",
+            all(w <= 1200 and h <= 1600 for w, h in boylar), boylar)
+
+    # 3) Şerit sınavının asıl işi: kendi içinde boş bantları olan TEK fiş
+    #    (başlık / kalemler / toplam arası). KIRPILMAMIŞ karede sınanıyor
+    #    (ARKA_PLAN_KIRP=False durumu): sınav bütün görsele göre ölçülseydi
+    #    bantlar geniş karenin yanında ince şerit gibi görünüp fiş üçe bölünürdü.
+    bantli = Image.new("RGB", (1200, 1600), (238, 238, 238))
+    d = ImageDraw.Draw(bantli)
+    d.rectangle([450, 200, 750, 1400], fill=(252, 252, 250))       # tek kağıt
+    for y0, y1 in ((210, 420), (620, 1000), (1200, 1390)):          # arada boşluk
+        for satir in range(y0, y1 - 12, 16):
+            for sut in range(458, 690, 90):
+                d.text((sut, satir), "URUN %10 *12,34", fill=(10, 10, 10))
+    b = _bayt(bantli)
+    _, satirlar, _ = gpt_gorsel._metin_profilleri(Image.open(io.BytesIO(b)))
+    kontrol("(öncül) satır profili bu fişi gerçekten üç bloğa ayırıyor",
+            len(gpt_gorsel._bloklar(satirlar)) == 3, len(gpt_gorsel._bloklar(satirlar)))
+    parcalar, notu = gpt_gorsel.belgelere_bol(b, "image/jpeg")
+    kontrol("boş bantlı tek fiş kırpılmamış karede bölünmedi", len(parcalar) == 1, notu)
+    kontrol("bölünmeyen görsel yeniden kodlanmadı", parcalar == [(b, "image/jpeg")])
+
+    # 3b) Şeridin öbür ucu (BOLME_MIN_SERIT_ORANI). Tek fişe kırpılmış dar
+    #     görselde kelime aralıkları boşluk sayılıp fiş ince sütunlara
+    #     kesilebiliyor. Görsel test 1'deki fişin ta kendisi: kırpıldıktan
+    #     sonra sütun profili onu gerçekten üç bloğa ayırıyor.
+    kirpik, _, _ = gpt_gorsel.arka_plani_kirp(
+        _bayt(_metinli_gorsel(1200, 1600, (500, 300, 760, 1300))), "image/jpeg")
+    sutunlar, _, _ = gpt_gorsel._metin_profilleri(Image.open(io.BytesIO(kirpik)))
+    kontrol("(öncül) kırpılmış tek fişin sütun profili üç bloğa ayrılıyor",
+            len(gpt_gorsel._bloklar(sutunlar)) == 3, len(gpt_gorsel._bloklar(sutunlar)))
+    parcalar, notu = gpt_gorsel.belgelere_bol(kirpik, "image/jpeg")
+    kontrol("tek fiş fiş olamayacak kadar ince sütunlara bölünmedi",
+            len(parcalar) == 1 and "ince" in notu, notu)
+
+    # 4) Kapatma anahtarı: birebir bölmesiz boru hattı.
+    gpt_gorsel.BELGE_BOLME = False
+    try:
+        parcalar, notu = gpt_gorsel.gorsel_parcalari(dort)
+        kontrol("BELGE_BOLME=False iken dört fiş de tek parça, bölmesiz çıktıyla aynı",
+                parcalar == [gpt_gorsel.gorseli_data_uri_yap(dort)] and "kapalı" in notu, notu)
+    finally:
+        gpt_gorsel.BELGE_BOLME = True
+
+    # 5) Şüphede bölme yok. Notlar da denetleniyor: yanlış sebeple tek parça
+    #    kalsaydı (ör. hiç blok bulunamasaydı) test yine geçerdi.
+    izgara = _seritli_gorsel([(x, y, x + 200, y + 200)
+                              for x in (100, 500, 900) for y in (200, 700, 1200)])
+    parcalar, notu = gpt_gorsel.belgelere_bol(_bayt(izgara), "image/jpeg")
+    kontrol("iki eksende de bölünebilen ızgara bölünmedi (belirsiz)",
+            len(parcalar) == 1 and "belirsiz" in notu, notu)
+    # Şeritler kısa tutuldu: uzun olsalar fiş olamayacak kadar ince sayılır
+    # ve azami parça kuralı hiç sınanmamış olurdu.
+    yedi = _seritli_gorsel([(30 + i * 165, 150, 150 + i * 165, 750) for i in range(7)])
+    parcalar, notu = gpt_gorsel.belgelere_bol(_bayt(yedi), "image/jpeg")
+    kontrol(f"{gpt_gorsel.BOLME_AZAMI_PARCA} parçadan fazlası bölünmedi",
+            len(parcalar) == 1 and "çok fazla" in notu, notu)
+
+    # 6) Bozuk veri ve link: çökmeden, dokunulmadan geçmeli.
+    parcalar, notu = gpt_gorsel.belgelere_bol(b"gorsel degil", "image/jpeg")
+    kontrol("bozuk veri çökmüyor, olduğu gibi dönüyor",
+            parcalar == [(b"gorsel degil", "image/jpeg")], notu)
+    kontrol("http linki bölünmeden geçer",
+            gpt_gorsel.gorsel_parcalari("https://x.com/a.jpg")[0] == ["https://x.com/a.jpg"])
+
+    # 7) sor(gorseller_hazir=True) hazır parçaları yeniden işlemiyor.
+    asil_istek, asil_hazir = gpt_gorsel.istek_gonder, gpt_gorsel.gorseli_data_uri_yap
+    try:
+        gpt_gorsel.istek_gonder, cagrilar = sahte_saglayici()
+        hazirlanan = []
+        gpt_gorsel.gorseli_data_uri_yap = lambda y_: hazirlanan.append(y_) or asil_hazir(y_)
+        parcalar, _ = gpt_gorsel.gorsel_parcalari(dort)
+        gpt_gorsel.sor("k", "gpt-4o", "oku", parcalar, gorseller_hazir=True)
+        kontrol("hazır parçalar yeniden işlenmedi", hazirlanan == [], len(hazirlanan))
+        kontrol("dört parça tek istekte dört görsel olarak gitti",
+                len(cagrilar) == 1 and cagrilar[0].get("_gorsel_sayisi") == 4,
+                [c.get("_gorsel_sayisi") for c in cagrilar])
+        gpt_gorsel.sor("k", "gpt-4o", "oku", [tek])
+        kontrol("varsayılan yolda görsel yine hazırlanıyor", len(hazirlanan) == 1,
+                len(hazirlanan))
+    finally:
+        gpt_gorsel.istek_gonder, gpt_gorsel.gorseli_data_uri_yap = asil_istek, asil_hazir
+
+    # 8) GERÇEK FOTOĞRAFLAR, ücretsiz. 9 gerçek fotoğrafın ve 4 sentetik
+    #    vakanın metin profilleri fikstürde; karar kuralı fotoğraflara ve
+    #    API'ye ihtiyaç duymadan sınanıyor. 'karar' ÖLÇÜLEN karardır
+    #    (KARARLAR §5d) — kural değişirse hangi fotoğrafın etkilendiği tek
+    #    bakışta görünsün diye her vaka ayrı kontrol.
+    fikstur = json.loads((KLASOR / "test_bolme_profilleri.json").read_text(encoding="utf-8"))
+    for f in fikstur["vakalar"]:
+        eksen, bloklar, notu = gpt_gorsel._bolme_ekseni(
+            list(base64.b64decode(f["sutunlar"])), list(base64.b64decode(f["satirlar"])))
+        n = len(bloklar) if eksen else 1
+        kontrol(f"profil: {f['aciklama'][:48]} -> {f['karar']} parça",
+                n == f["karar"], (f["ad"], n, notu))
 
 
 def test_arayuz():
@@ -1178,7 +1320,7 @@ def main():
 
     for test in (test_metin, test_katalog, test_masraf, test_cikti_bicimi,
                  test_karma_bolme, test_dayaniklilik, test_istek, test_exif,
-                 test_kirpma, test_arayuz, test_erisim, test_istemler):
+                 test_kirpma, test_bolme, test_arayuz, test_erisim, test_istemler):
         try:
             test()
         except Exception as hata:

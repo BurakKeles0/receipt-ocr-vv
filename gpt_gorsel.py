@@ -90,6 +90,52 @@ KIRPMA_PAY_ORANI = 0.02         # bulunan bölgenin etrafında bırakılan pay
 KIRPMA_MIN_KAPSAM = 0.05
 KIRPMA_MAX_KAPSAM = 0.92
 
+# --- Fotoğrafı belge belge bölme --------------------------------------------
+# Çok fişli bir fotoğrafı fiş fiş keser; parçalar TEK istekte ayrı görseller
+# olarak gider. OpenAI her görseli ayrı karolara böldüğü için her fiş kendi
+# çözünürlük bütçesini alıyor — dört fiş tek karede 768 pikseli paylaşıyordu.
+#
+# ÖLÇÜLDÜ (gpt-4o, aynı 4 fişin 3 fotoğrafı, bkz. KARARLAR §5d):
+#   bütün kare:           fiş başına 192-235 px, 12 belgenin 4'ü doğru okundu
+#   bölünmüş, tek istek:  fiş başına 353-571 px, 12 belgenin 11'i doğru
+#   bölünmüş, N istek:    yine 11/12 — doğruluk aynı, maliyet %50 fazla
+#
+# Kırpmanın profil kuralıyla (göreli eşik, iki eksenin büyüğü) bölmeyi
+# denediğimizde 9 fotoğrafın yalnızca 2'si doğru bölünüyordu; aşağıdaki
+# kurallarla 8'i. Eşikler bu 9 fotoğrafa bakılarak seçildi, yani ezber riski
+# var: bu yüzden şüphede bölme YAPILMIYOR ve bölme yoksa boru hattı birebir
+# eskisi gibi.
+#
+# KAPATMA ANAHTARI: False -> bölmeden önceki davranış.
+BELGE_BOLME = True
+# Profil değeri (0-255) bunun altındaysa orası MASA sayılır. Mutlak eşik:
+# masa sıfıra yakın, fişin en seyrek sütunu bile üstünde.
+BOLME_BOS_ESIGI = 20
+BOLME_MIN_BOSLUK = 0.015    # eksen uzunluğuna oran; bundan dar boşluk bölmez
+BOLME_MIN_BLOK = 0.04       # bundan dar bloklar kıymık/gürültü sayılıp atılır
+# Şerit sınavı. Fiş kendi içinde de boş bantlar taşır (başlık / kalemler /
+# toplam arası), yani satır ekseni tek bir fişi 3-6 parçaya bölebilir. Oysa
+# yan yana dizilmiş fişler ŞERİTTİR: doğru kesimde her parça, metin
+# bölgesinin öbür boyutuna göre dar kalır. Bölme ekseni boyunca en geniş
+# blok / metin bölgesinin öbür boyutu bu oranı aşarsa o eksende bölünmez.
+# ÖLÇÜLDÜ (9 gerçek + 4 sentetik): doğru bölmeler 0,21-0,48; tek fişi
+# bantlarına ayıracak yanlış eksen 0,63-2,80. Pay bilerek tehlikeli tarafta:
+# yanlış kesim sessiz hatalı veri, kaçan bölme ise eski davranış demek.
+BOLME_SERIT_ORANI = 0.5
+# Şeridin öbür ucu: fiş olamayacak kadar İNCE bir parça çıkıyorsa bölünmez.
+# Tek fişe kırpılmış dar bir görselde boşluk eşiği birkaç piksele iniyor ve
+# aynı satırdaki kelime aralıkları bile boşluk sayılabiliyor; o zaman tek fiş
+# ince sütunlara kesilir. ÖLÇÜLDÜ (en ince blok / metin bölgesinin boyu):
+# test paketinin tek fiş görseli 0,084'lük üç sütuna bölünüyordu; gerçek
+# bölmelerde en ince blok 0,117 (POS cihazı), gerçek fişlerde 0,164-0,203.
+# Boşluk genişliği bu ayrımı yapamıyor: fişler arası en dar boşluk (~14 px)
+# kelime aralığıyla (~13 px) neredeyse aynı.
+# İnce parça bölmeyi TÜMDEN iptal ediyor, yalnızca o parçayı atmıyor: uzun
+# ince bir fiş atılsaydı hiçbir parçaya girmeden sessizce kaybolurdu.
+BOLME_MIN_SERIT_ORANI = 0.1
+BOLME_AZAMI_PARCA = 6       # daha fazlası şüpheli; bölme yapılmaz
+BOLME_PAY_ORANI = 0.01      # her parçanın etrafında bırakılan pay
+
 
 class ApiHatasi(Exception):
     def __init__(self, kod, mesaj):
@@ -217,11 +263,12 @@ def _otsu_esigi(histogram):
     return en_iyi_esik
 
 
-def _metin_kutusu(im):
-    """Metin içeren bölgenin sınırlarını döndürür: (x0, y0, x1, y1) veya None.
+def _metin_profilleri(im):
+    """Metin maskesinin profillerini döndürür: (sutunlar, satirlar, oran).
 
-    Tespit küçültülmüş bir kopyada yapılıp sonuç orijinal ölçeğe geri çarpılıyor;
-    kırpma her zaman TAM ÇÖZÜNÜRLÜKLÜ görselden yapılıyor.
+    Her eleman o sütunun/satırın metin yoğunluğu (0-255). Tespit küçültülmüş
+    bir kopyada yapılıyor; bir indisi oran'a bölmek onu orijinal piksele
+    çevirir. Kırpma ve belge bölme aynı maskeyi kullanıyor.
     """
     from PIL import Image, ImageChops, ImageFilter
 
@@ -241,6 +288,16 @@ def _metin_kutusu(im):
     g, y = ikili.size
     sutunlar = list(ikili.resize((g, 1), Image.BOX).getdata())
     satirlar = list(ikili.resize((1, y), Image.BOX).getdata())
+    return sutunlar, satirlar, oran
+
+
+def _metin_kutusu(im):
+    """Metin içeren bölgenin sınırlarını döndürür: (x0, y0, x1, y1) veya None.
+
+    Tespit küçültülmüş bir kopyada yapılıp sonuç orijinal ölçeğe geri çarpılıyor;
+    kırpma her zaman TAM ÇÖZÜNÜRLÜKLÜ görselden yapılıyor.
+    """
+    sutunlar, satirlar, oran = _metin_profilleri(im)
 
     def aralik(profil):
         if not profil:
@@ -297,14 +354,127 @@ def arka_plani_kirp(bayt, mime):
         return bayt, mime, f"kırpılamadı ({hata}), görsel olduğu gibi gönderildi"
 
 
-def gorseli_data_uri_yap(yol):
-    """Görseli base64 data URI'ye çevirir; http(s) linki ise dokunmaz.
+# ---------------------------------------------------------------------------
+# Fotoğrafı belge belge bölme (bkz. BELGE_BOLME)
+# ---------------------------------------------------------------------------
 
-    Hazır data URI'ler (tarayıcıdan gelenler) çözülüp EXIF açısından yeniden
-    kontrol edilir, sonra tekrar kodlanır.
+def _bloklar(profil):
+    """Profilde masayla ayrılmış metin bloklarını bulur: [(bas, son), ...].
+
+    İndisler profilin, yani küçültülmüş kopyanın ölçeğinde.
+    """
+    n = len(profil)
+    min_bosluk = max(2, int(n * BOLME_MIN_BOSLUK))
+    min_blok = max(2, int(n * BOLME_MIN_BLOK))
+    dolu = [i for i, v in enumerate(profil) if v > BOLME_BOS_ESIGI]
+    if not dolu:
+        return []
+    bloklar, bas, onceki = [], dolu[0], dolu[0]
+    for i in dolu[1:]:
+        if i - onceki > min_bosluk:
+            bloklar.append((bas, onceki))
+            bas = i
+        onceki = i
+    bloklar.append((bas, onceki))
+    return [(a, b) for a, b in bloklar if b - a >= min_blok]
+
+
+def _bolme_ekseni(sutunlar, satirlar):
+    """Profillerden bölme kararını verir: (eksen, bloklar, not).
+
+    eksen "x" (yan yana fişler, dikey kesim), "y" (üst üste fişler, yatay
+    kesim) ya da None (bölme yok). Görsele değil profillere baktığı için
+    gerçek fotoğrafların profilleriyle, fotoğrafın kendisi ve API parası
+    olmadan test ediliyor (test_bolme_profilleri.json).
+    """
+    adaylar, inceler = [], []
+    for eksen, profil, obur in (("x", sutunlar, satirlar), ("y", satirlar, sutunlar)):
+        bloklar = _bloklar(profil)
+        if len(bloklar) < 2:
+            continue
+        # Şerit sınavı (bkz. BOLME_SERIT_ORANI). Öbür boyut bütün görselin
+        # değil METİN BÖLGESİNİN boyutu: kırpma kapalıyken görsel fişten çok
+        # büyük olabilir. ÖLÇÜLDÜ (ARKA_PLAN_KIRP=False, 9 gerçek fotoğraf):
+        # bütün görsele göre ölçünce 4 tek fişli fotoğrafın 4'ü de 3-5
+        # parçaya bölünüyordu; metin bölgesine göre ölçünce hiçbiri.
+        dolu = [i for i, v in enumerate(obur) if v > BOLME_BOS_ESIGI]
+        dik = (dolu[-1] - dolu[0] + 1) if dolu else len(obur)
+        genislikler = [b - a for a, b in bloklar]
+        if max(genislikler) / dik > BOLME_SERIT_ORANI:
+            continue                        # şerit değil: tek fişin bantları
+        if min(genislikler) / dik < BOLME_MIN_SERIT_ORANI:
+            inceler.append(eksen)           # fiş olamayacak kadar ince parça
+            continue
+        adaylar.append((eksen, bloklar))
+
+    if not adaylar:
+        if inceler:
+            return None, [], "fiş olamayacak kadar ince parça çıkıyor, bölünmedi"
+        return None, [], "tek belge"
+    if len(adaylar) > 1:
+        return None, [], "iki eksende de bölünebiliyor (belirsiz), bölünmedi"
+    eksen, bloklar = adaylar[0]
+    if len(bloklar) > BOLME_AZAMI_PARCA:
+        return None, [], f"{len(bloklar)} parça çok fazla, bölünmedi"
+    return eksen, bloklar, f"{len(bloklar)} parçaya bölündü"
+
+
+def belgelere_bol(bayt, mime):
+    """Görseli belge belge keser. ([(bayt, mime), ...], not) döner.
+
+    Bölme yoksa TEK parça döner ve o parça girdinin KENDİSİDİR, yeniden
+    kodlanmaz: tek fişli fotoğraf bölmenin N==1 durumu, ayrı bir eski
+    davranış dalı yok. Şüphede bölünmüyor.
+    """
+    tek = [(bayt, mime)]
+    if not BELGE_BOLME:
+        return tek, "bölme kapalı"
+    try:
+        from PIL import Image
+    except ImportError:
+        return tek, "Pillow yok, bölünmedi"
+
+    try:
+        im = Image.open(io.BytesIO(bayt))
+        im.load()
+        sutunlar, satirlar, oran = _metin_profilleri(im)
+        eksen, bloklar, notu = _bolme_ekseni(sutunlar, satirlar)
+        if eksen is None:
+            return tek, notu
+
+        parcalar = []
+        for a, b in bloklar:
+            if eksen == "x":
+                pay = int(BOLME_PAY_ORANI * im.width)
+                kutu = (max(0, int(a / oran) - pay), 0,
+                        min(im.width, int(b / oran) + pay), im.height)
+            else:
+                pay = int(BOLME_PAY_ORANI * im.height)
+                kutu = (0, max(0, int(a / oran) - pay),
+                        im.width, min(im.height, int(b / oran) + pay))
+            tampon = io.BytesIO()
+            im.crop(kutu).convert("RGB").save(tampon, "JPEG", quality=95)
+            # Tek fişlik parçada kırpma yeniden işe yarıyor; çok fişli karede
+            # %92 kuralına takılıyordu. ÖLÇÜLDÜ: dağınık masadaki bir fotoğraf
+            # bütün kare olarak hiç kırpılamadı, üç parçası da kırpıldı.
+            parca, parca_mime, _ = arka_plani_kirp(tampon.getvalue(), "image/jpeg")
+            parcalar.append((parca, parca_mime))
+        return parcalar, notu
+    except Exception as hata:
+        return tek, f"bölünemedi ({hata}), tek parça gönderildi"
+
+
+def _data_uri(bayt, mime):
+    return f"data:{mime};base64," + base64.b64encode(bayt).decode("ascii")
+
+
+def _hazirla(yol):
+    """Görseli modele gidecek hâle getirir: (bayt, mime) ya da None.
+
+    None: http(s) linki ya da çözülemeyen data URI — bunlar olduğu gibi gider.
     """
     if yol.startswith(("http://", "https://")):
-        return yol
+        return None
 
     if yol.startswith("data:"):
         try:
@@ -312,7 +482,7 @@ def gorseli_data_uri_yap(yol):
             mime = bas[5:].split(";")[0] or "image/jpeg"
             bayt = base64.b64decode(govde)
         except Exception:
-            return yol                   # çözülemiyorsa olduğu gibi gitsin
+            return None                  # çözülemiyorsa olduğu gibi gitsin
     else:
         dosya = Path(yol).expanduser()
         if not dosya.is_file():
@@ -330,7 +500,33 @@ def gorseli_data_uri_yap(yol):
     bayt, mime, kirpma_notu = arka_plani_kirp(bayt, mime)
     if kirpma_notu and not kirpma_notu.startswith("kırpma kapalı"):
         print(f"[kırpma] {kirpma_notu}", file=sys.stderr)
-    return f"data:{mime};base64," + base64.b64encode(bayt).decode("ascii")
+    return bayt, mime
+
+
+def gorseli_data_uri_yap(yol):
+    """Görseli base64 data URI'ye çevirir; http(s) linki ise dokunmaz.
+
+    Hazır data URI'ler (tarayıcıdan gelenler) çözülüp EXIF açısından yeniden
+    kontrol edilir, sonra tekrar kodlanır.
+    """
+    hazir = _hazirla(yol)
+    return yol if hazir is None else _data_uri(*hazir)
+
+
+def gorsel_parcalari(yol):
+    """Görseli hazırlayıp belge belge böler. ([data_uri, ...], not) döner.
+
+    Bölme yoksa tek elemanlı liste döner ve o eleman gorseli_data_uri_yap(yol)
+    ile BİREBİR aynıdır. Parçalar hazır olduğu için sor()'a
+    gorseller_hazir=True ile verilmeli.
+    """
+    hazir = _hazirla(yol)
+    if hazir is None:
+        return [yol], "link ya da çözülemeyen veri, bölünmedi"
+    parcalar, notu = belgelere_bol(*hazir)
+    if len(parcalar) > 1:
+        print(f"[bölme] {notu}", file=sys.stderr)
+    return [_data_uri(b, mm) for b, mm in parcalar], notu
 
 
 def istek_gonder(yol, api_anahtari, govde=None, zaman_asimi=180):
@@ -394,12 +590,17 @@ def _govde_uyarla(govde, hata_mesaji):
 
 
 def sor(api_anahtari, model, prompt, gorseller, sistem=None,
-        max_token=None, sicaklik=VARSAYILAN_SICAKLIK, json_modu=False):
+        max_token=None, sicaklik=VARSAYILAN_SICAKLIK, json_modu=False,
+        gorseller_hazir=False):
+    # gorseller_hazir: gorsel_parcalari'ndan gelen parçalar zaten EXIF'i
+    # düzeltilmiş ve kırpılmış. Yeniden işlemek her parçayı bir kez daha
+    # JPEG'e kodlar ve kırpmayı ikinci kez dener.
     icerik = [{"type": "text", "text": prompt}]
     for gorsel in gorseller:
+        url = gorsel if gorseller_hazir else gorseli_data_uri_yap(gorsel)
         icerik.append({
             "type": "image_url",
-            "image_url": {"url": gorseli_data_uri_yap(gorsel), "detail": GORSEL_DETAYI},
+            "image_url": {"url": url, "detail": GORSEL_DETAYI},
         })
 
     mesajlar = []
