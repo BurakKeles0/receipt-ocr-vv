@@ -281,7 +281,8 @@ def test_cikti_bicimi():
         kontrol("çıktı tam olarak dört anahtar",
                 sorted(cikti) == sorted(ayarlar.UST_DUZEY_ADLARI.values()), sorted(cikti))
         kontrol("model/süre/token/özet ayrı pakette",
-                sorted(ek) == ["gorunum", "kullanim", "model", "ozet", "saniye"], sorted(ek))
+                sorted(ek) == ["bolme", "gorunum", "kullanim", "model", "ozet", "parcalar",
+                               "saniye"], sorted(ek))
         kontrol("token bilgisi ek'te duruyor", ek["kullanim"]["giris"] == 800, ek["kullanim"])
         kontrol("ayrinti verilmezse tek sözlük döner",
                 isinstance(fis_oku.oku("https://ornek.com/x.jpg", api_anahtari="k"), dict))
@@ -605,6 +606,108 @@ def test_bolme():
         n = len(bloklar) if eksen else 1
         kontrol(f"profil: {f['aciklama'][:48]} -> {f['karar']} parça",
                 n == f["karar"], (f["ad"], n, notu))
+
+    # 9) UÇTAN UCA (fis_oku.oku, sahte sağlayıcı). Çok fişli fotoğraf TEK
+    #    istekte parça sayısı kadar görsel olarak gidiyor; tek fişli
+    #    fotoğrafın isteği bölmeden öncekiyle birebir aynı.
+    import fis_oku
+    asil_istek, asil_sor = gpt_gorsel.istek_gonder, gpt_gorsel.sor
+    try:
+        gpt_gorsel.istek_gonder, cagrilar = sahte_saglayici()
+        gidenler = []
+
+        def casus(*a, **k):
+            gidenler.append((list(k.get("gorseller") or []), k.get("gorseller_hazir")))
+            return asil_sor(*a, **k)
+        gpt_gorsel.sor = casus
+
+        _, ek = fis_oku.oku(dort, api_anahtari="k", ayrinti=True)
+        kontrol("çok fişli fotoğraf tek istekte dört görsel olarak gitti (fis_oku)",
+                len(cagrilar) == 1 and cagrilar[0].get("_gorsel_sayisi") == 4,
+                [c.get("_gorsel_sayisi") for c in cagrilar])
+        kontrol("fis_oku parçaları hazır olarak veriyor (yeniden işlenmiyor)",
+                gidenler[-1][1] is True, gidenler[-1][1])
+        kontrol("parçalar arayüz için ek paketinde",
+                len(ek["parcalar"]) == 4 and "4 parça" in ek["bolme"], ek["bolme"])
+
+        _, ek = fis_oku.oku(tek, api_anahtari="k", ayrinti=True)
+        kontrol("tek fişli fotoğrafın isteği bölmeden öncekiyle birebir aynı (fis_oku)",
+                gidenler[-1][0] == [gpt_gorsel.gorseli_data_uri_yap(tek)])
+        kontrol("tek fişte ek'teki parça listesi boş", ek["parcalar"] == [], ek["bolme"])
+
+        gpt_gorsel.BELGE_BOLME = False
+        try:
+            fis_oku.oku(dort, api_anahtari="k", ayrinti=True)
+            kontrol("BELGE_BOLME=False iken fis_oku tek görsel yolluyor",
+                    cagrilar[-1].get("_gorsel_sayisi") == 1, cagrilar[-1].get("_gorsel_sayisi"))
+        finally:
+            gpt_gorsel.BELGE_BOLME = True
+    finally:
+        gpt_gorsel.istek_gonder, gpt_gorsel.sor = asil_istek, asil_sor
+
+    # İstemdeki savunma: yanlış bir kesim çift kayıt yerine tek kayıt üretsin.
+    istem = " ".join(gpt_gorsel._dosya_oku(fis_oku.SISTEM_ISTEMI).split())
+    kontrol("istem parçaların tek fotoğraftan kesildiğini anlatıyor",
+            "fotoğraftan kesilmiş parçalar" in istem)
+    kontrol("istem bölünmüş belge ve fiş+slip için tek kayıt diyor",
+            "iki parçaya bölünmüş" in istem and "POS slibi farklı parçalarda" in istem)
+
+    # 11) GERÇEK MODEL ÇIKTISI (bedava gerileme testi). Image (6)'nın bölünmüş
+    #     hâlini gpt-4o böyle okudu: 4 fiş + POS slipleri, 6 kaydın 6'sı kodlu
+    #     (doğrulama turu, 2026-09-11). Bu cevabın işlenişi değişmemeli.
+    #     MACROCENTER'da modelin kendi kırılımı 856,19 / 481,87; Python
+    #     kalemlerden 856,16 / 481,90 buluyor — fişte yazan bu. GÜRMEN tek
+    #     oranlı olduğu için modelin (eksik) kalem listesi yok sayılıyor.
+    def kalem(oran, *tutarlar):
+        return [{"oran": oran, "tutar": t} for t in tutarlar]
+
+    gercek = {"fis_sayisi": 4, "fisler": [
+        {"saglayici": "KOTON MAG.TEKSTIL SAN VE TIC.A.S.", "tarih": "2026-08-25",
+         "toplam_tutar": 757.99, "kdv_tutari": 69.51, "kdv_orani": None,
+         "karma_kdv": True, "kategori": "personel_kiyafet", "kirilim_kaynagi": "tablo",
+         "kdv_kirilimi": [
+             {"oran": 10, "tutar": 749.99, "kdv_tutari": 68.18, "kategori": "personel_kiyafet"},
+             {"oran": 20, "tutar": 8.0, "kdv_tutari": 1.33, "kategori": "personel_kiyafet"}],
+         "kalemler": []},
+        {"saglayici": "MIGROS TICARET A.S.", "tarih": "2026-08-26",
+         "toplam_tutar": 1338.06, "kdv_tutari": 88.8, "kdv_orani": None,
+         "karma_kdv": True, "kategori": "yemek_icecek", "kirilim_kaynagi": "kalemler",
+         "kdv_kirilimi": [
+             {"oran": 1, "tutar": 856.19, "kdv_tutari": None, "kategori": "yemek_icecek"},
+             {"oran": 20, "tutar": 481.87, "kdv_tutari": None, "kategori": "temizlik_yikama"}],
+         "kalemler": kalem(1, 285.0, 86.22, 169.97, 314.97) + kalem(20, 239.95, 239.95, 2.0)},
+        {"saglayici": "ERGUNEY TURIZM SAN.TIC. LTD.STI.", "tarih": "2026-07-25",
+         "toplam_tutar": 140.25, "kdv_tutari": 12.75, "kdv_orani": 10,
+         "karma_kdv": False, "kategori": "yemek_icecek", "kirilim_kaynagi": "tablo",
+         "kdv_kirilimi": [
+             {"oran": 10, "tutar": 140.25, "kdv_tutari": 12.75, "kategori": "yemek_icecek"}],
+         "kalemler": []},
+        {"saglayici": "GURMEN GIYIM SANAYI VE TIC.A.S.", "tarih": "2026-07-02",
+         "toplam_tutar": 14826.0, "kdv_tutari": 1347.82, "kdv_orani": 10,
+         "karma_kdv": False, "kategori": "personel_kiyafet", "kirilim_kaynagi": "kalemler",
+         "kdv_kirilimi": [
+             {"oran": 10, "tutar": 14826.0, "kdv_tutari": 1347.82, "kategori": "personel_kiyafet"}],
+         "kalemler": kalem(10, 1995.0, -598.5, 2995.0, -898.5, 10195.0, -4498.5)},
+    ]}
+    s = masraf.hepsini_isle(gercek, "P")
+    g, oz = s["_gorunum"], s["_ozet"]
+    kontrol("gerçek 4 fiş: 4 belge, 6 kayıt, 6'sı kodlu",
+            (oz["fis_sayisi"], oz["kayit_sayisi"], oz["kod_atanan"]) == (4, 6, 6), oz)
+    kontrol("gerçek 4 fiş: kimlikler (index.part) sıralı",
+            [(r["index"], r["part"]) for r in g]
+            == [(1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (4, 1)],
+            [(r["index"], r["part"]) for r in g])
+    kontrol("gerçek 4 fiş: kodlar ve tutarlar (MACROCENTER Python toplamıyla)",
+            [(r["expenseCode"], r["totalAmount"]) for r in g] == [
+                ("P.001.0013.10", 749.99), ("P.001.0013.20", 8.0),
+                ("P.001.0011.01", 856.16), ("P.005.0001.20", 481.9),
+                ("P.001.0011.10", 140.25), ("P.001.0013.10", 14826.0)],
+            [(r["expenseCode"], r["totalAmount"]) for r in g])
+    belge_toplami = {}
+    for r in g:
+        belge_toplami[r["index"]] = round(belge_toplami.get(r["index"], 0) + r["totalAmount"], 2)
+    kontrol("gerçek 4 fiş: her belgenin kayıtları belge toplamını tam bir kez veriyor",
+            belge_toplami == {1: 757.99, 2: 1338.06, 3: 140.25, 4: 14826.0}, belge_toplami)
 
 
 def test_arayuz():

@@ -2,7 +2,8 @@
 """Bir fotoğraftaki BÜTÜN fişleri okuyup masraf kayıtlarına çevirir.
 
 Zincir:
-    görsel -> (EXIF düzeltme) -> model -> JSON -> KDV tutarlılık kontrolü
+    görsel -> EXIF düzeltme -> kırpma -> belge belge bölme
+           -> model (parçalar tek istekte) -> JSON -> KDV tutarlılık kontrolü
            -> Excel'den masraf kodu -> kayıtlar
 
 Kullanım:
@@ -68,16 +69,25 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None,
         model    isteği karşılayan modelin adı
         saniye   geçen süre
         kullanim {"giris": ..., "cikis": ...} token sayıları
+        bolme    bölme notu ("4 parçaya bölündü", "tek belge", ...)
+        parcalar bölündüyse parçaların data URI'leri, bölünmediyse boş liste
     """
     api_anahtari = api_anahtari or gpt_gorsel.api_anahtarini_al()
     model = model or gpt_gorsel.VARSAYILAN_MODEL
 
     baslangic = time.perf_counter()
+    # Fotoğraf belge belge bölünüyor (gpt_gorsel.BELGE_BOLME) ve parçalar TEK
+    # istekte ayrı görseller olarak gidiyor. ÖLÇÜLDÜ: aynı 4 fişin 3
+    # fotoğrafında bütün kareyle 12 belgenin 4'ü, parçalarla 11'i doğru
+    # okundu (bkz. KARARLAR §5d). Tek fişli fotoğrafta tek parça çıkıyor ve
+    # istek bölmeden öncekiyle birebir aynı.
+    parcalar, bolme_notu = gpt_gorsel.gorsel_parcalari(gorsel)
     cevap = gpt_gorsel.sor(
         api_anahtari=api_anahtari,
         model=model,
         prompt=gpt_gorsel._dosya_oku(KULLANICI_ISTEMI),
-        gorseller=[gorsel],
+        gorseller=parcalar,
+        gorseller_hazir=True,
         sistem=sistem if sistem else gpt_gorsel._dosya_oku(SISTEM_ISTEMI),
         json_modu=True,
     )
@@ -106,6 +116,10 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None,
         "saniye": round(time.perf_counter() - baslangic, 2),
         "kullanim": {"giris": kullanim.get("prompt_tokens"),
                      "cikis": kullanim.get("completion_tokens")},
+        "bolme": bolme_notu,
+        # Arayüz bölmeyi kullanıcıya göstermek için bunlardan küçük resim
+        # çiziyor: yanlış bir kesimi yakalayacak aritmetik bir kapı yok, göz var.
+        "parcalar": parcalar if len(parcalar) > 1 else [],
     }
     return (sonuc, ek) if ayrinti else sonuc
 

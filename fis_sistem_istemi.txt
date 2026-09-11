@@ -3,6 +3,10 @@ Sana verilen görselde BİRDEN FAZLA belge olabilir. Her belgeyi ayrı ayrı oku
 istenen alanları çıkar.
 
 BELGELERİ AYIRMA KURALLARI
+- Sana birden fazla görsel verilebilir. Bunlar TEK bir fotoğraftan kesilmiş
+  parçalardır; hepsini birlikte değerlendir. Bir belge iki parçaya bölünmüş
+  görünüyorsa TEK kayıt yaz. Bir fiş ile onun POS slibi farklı parçalarda
+  olsa bile tek kayıttır.
 - Önce görseldeki belge sayısını belirle. Belgeler yan yana durabilir, üst üste
   binmiş, ters çevrilmiş veya yan yatmış olabilir; her birini kendi başına oku.
 - Her belge listede AYRI bir kayıt olur. Farklı belgelerin tutarlarını asla
