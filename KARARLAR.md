@@ -31,6 +31,9 @@ Sunucular farklı portlarda: `main` 8765, `deneme` 8790 (`--port` ile).
 
 `.env` gitignore'da, worktree'ye elle kopyalandı.
 
+Son commit: `d9540f5` — "Dayanıklılık, çıkış tokenı ve gerçek fişle ölçüm".
+**Henüz push edilmedi.**
+
 ---
 
 ## 2. Temel tasarım kararları
@@ -75,6 +78,7 @@ sapma.
 | Görsel küçültme | **YOK** | Ölçüldü: 4032×3024 ve 2048×1536 aynı görsel için ikisi de 784 token. OpenAI zaten kendi tarafında 2048'e indiriyor. Küçültmek token kazandırmadığı gibi metni bozma riski taşıyor (OCR projesinde 1400px'te "TOPLAM" → "OPLA"). |
 | `ARKA_PLAN_KIRP` | `True` | Aşağıda. |
 | Varsayılan model | `gpt-4o` | **Kullanıcı kararı.** gpt-5.4 ölçümde daha iyi (ters duran fişte 4o yanlış, 5.4 doğru) ama maliyet tercihi kullanıcının. |
+| `VARSAYILAN_MAX_TOKEN` | `4000` | Tavansızken model bir fotoğrafta tekrara girip 16.384 token üretti (tek çağrı $0,17). Ölçülen en yüksek normal çıkış 927 token, yani 4000 dört kat pay bırakıyor. `--max-token 0` sınırı kaldırır. |
 
 ### Arka planı kırpma
 
@@ -177,6 +181,9 @@ daha kolay gözden kaçar.
 | Komut satırına görsel küçültme eklemek | Token kazandırmıyor (ölçüldü), metni bozma riski var. |
 | İç içe `parts[]` çıktı yapısı | Düz liste tercih edildi; ayrıca `MASRAF_CIKTI_ALANLARI` düz kayıt varsayımı üzerine kurulu. |
 | `receiptCount`'u kayıt sayısına çevirmek | Modelin `fis_sayisi` beyanıyla karşılaştırma bozulur, her karma fişte sahte uyarı üretirdi. |
+| Kapı 2 toleransını türetilmiş KDV'de 0,50'ye gevşetmek | **Denendi ve geri alındı.** Gerekçe teorikti (yuvarlama payı); gerçek veride uydurulmuş bir `%8` dilimini kabul edip üç yanlış kod üretti. Bkz. §5b. |
+| Kalem listesini tamamen kaldırmak | Karma KDV bölmesini öldürür: kalemleri Python topluyor, çünkü modelin toplamasına güvenilmiyor. |
+| Çözünürlüğü artırıp çok fişli fotoğrafı kurtarmak | OpenAI görseli zaten 2048'e indiriyor; daha yüksek çözünürlük modele hiç ulaşmıyor. Çözüm kadraj, piksel değil. |
 
 ---
 
@@ -255,38 +262,31 @@ fonksiyonuna alınıp iki yerde de çağrılıyor.
 ### Çıkış tokenları kısıldı (süre için)
 
 Karma KDV işi süreyi belirgin şekilde uzattı ve sebebi ölçüldü: giriş tokenları
-paralel işleniyor, **çıkış tokenları tek tek sırayla üretiliyor.** İstem fiş
-başına 11 alan yerine 14 alan + kırılım + kalem listesi istemeye başlayınca
-çıktı büyüdü.
-
-Kullanıcının 4 fişlik fotoğrafında (KOTON + MACROCENTER + ERGÜNEY + GÜRMEN):
-
-| | Çıkış token | Üretim (~70 tok/sn) |
-|---|---|---|
-| `main` (karma KDV öncesi) | 352 | ~5 sn |
-| `deneme`, ilk hâli | 921 | ~13 sn |
-| `deneme`, iki kuraldan sonra | **687** | **~10 sn** |
+prefill'de paralel işleniyor, **çıkış tokenları tek tek sırayla üretiliyor.**
+Süreyi belirleyen çıkış. İstem fiş başına 11 alan yerine 14 alan + kırılım +
+kalem listesi istemeye başlayınca çıktı büyüdü.
 
 Önce **fiş fiş ayrı istek atılıp atılmadığı** kontrol edildi — atılmıyor:
 4 fişlik fotoğraf 1 API isteği, 1 görsel (testle ölçüldü).
 
-İki kural eklendi, ikisi de kodun okuduğu hiçbir şeyi kaybetmiyor:
+**Neyin kaldırılabileceğine tahminle değil DENETİMLE karar verildi.** Kodun
+modelden okuduğu alanların tam listesi çıkarıldı (`fis.get(...)`, `satir.get(...)`,
+`kalem.get(...)` taraması) ve istemin zorunlu kıldığı listeyle karşılaştırıldı.
 
-1. **Tek oranlı belgede `kalemler` boş.** Tek parça kalınca `fis_havuzlari`
-   kırılımı zaten atıp belge alanlarına dönüyordu; kalem listesiyle ve
-   listesiz çıktı **birebir eşit** çıkıyor. Testle kilitlendi.
-2. **Kalemde ürün adı istenmiyor.** Denetim: kodun modelden okuduğu alanların
-   tam listesi çıkarıldı, `ad` istemin zorunlu kıldığı ama kodun **hiç
-   okumadığı tek alan.** Bir market fişinin çıktısının ~%37'si.
+| Kaldırılan | Maliyet | Neden güvenli |
+|---|---|---|
+| `kalemler` (tek oranlı belgede) | ~%75 | Tek parça kalınca `fis_havuzlari` kırılımı zaten atıp belge alanlarına dönüyordu; kalem listeli ve listesiz çıktı **birebir eşit** (testle kilitli) |
+| `ad` (kalem içinde) | ~%37 (market fişi) | Kodun **hiç okumadığı tek alandı** |
+| `gerekce` | ~16 tok/fiş + 7/kırılım satırı | Hiçbir yerde gösterilmiyordu; ayrıca JSON'da `kategori`'den SONRA geldiği için doğruluğa katkısı olamaz — karar zaten verilmiş oluyor |
+| `guven` | ~6 tok/fiş | Modelin özgüveni ölçümde güvenilmez çıkmıştı (`"yuksek"` deyip yanlış okuyor). Kod kendi `"dusuk"`unu 3 yerde yazmaya devam ediyor |
+| `konum` | ~6 tok/fiş | Tek gerçek kayıp: 4 fişli fotoğrafta hangi kaydın hangi fiş olduğu artık `saglayici`+`toplam` ile eşleniyor. **Kullanıcı kararı**, geri alması tek satır |
+| `sira` | ~4 tok/fiş | Sunucu zaten kendi numaralıyor (birleştirme anahtarı o); modelinki sadece bir uyarı üretiyordu |
 
-**Açık risk:** ürün adı çıktıdan kalkınca model, kalemin oranını ve
-kategorisini adı yazmadan seçiyor. Doğruluğa etkisi **ölçülmedi** — ŞOK ve
-Migros fişleriyle iki API çağrısı yeter. Geri alma yolu tek satır: isteme
-`ad` alanını geri koymak.
+4 fişlik fotoğrafta çıkış **921 → 521 token**, üretim ~13 sn → ~7,5 sn.
 
-İstem 8.392 → 9.136 bayta çıktı (~+220 giriş token), ama giriş prefill'de
-paralel işlendiği için süreye etkisi çıkıştaki −234 token'ın yanında ihmal
-edilebilir; maliyet de düşüyor (çıkış tokeni girişin 4 katı fiyatta).
+`ad` kaldırmanın doğruluğa etkisi bilinmiyordu; **9 fotoğraflık tur bunu
+doğruladı** (§5c): kalem yolundan geçen MACROCENTER fişi kuruşu kuruşuna
+bölündü.
 
 ### Testin kendisi de izole edildi
 
@@ -297,14 +297,77 @@ satırı olarak raporlanıyor.
 
 ---
 
+## 5c. Gerçek fişlerle ölçüm (9 fotoğraf, gpt-4o)
+
+İlk geniş ücretli tur. Aynı 4 fiş (KOTON, MACROCENTER, ERGÜNEY, GÜRMEN) hem tek
+tek hem bir arada çekilmiş 9 fotoğrafla okutuldu. **Bu turun sayıları projedeki
+en güvenilir referans**, tahmin değil.
+
+### Süre, token, maliyet
+
+| | Süre | Giriş | Çıkış | Maliyet |
+|---|---|---|---|---|
+| **Tek fişli** (4 foto) | **4,45 sn** | 4.485 | 238 | $0,0136 |
+| **Çok fişli** (4 foto) | **9,23 sn** | 4.145 | 762 | $0,0180 |
+| **Ortalama** | **6,8 sn** | 4.315 | 500 | **$0,0158** |
+
+En hızlı 3,8 sn · en yavaş 10,6 sn. Giriş tokenlarının ~3.840'ı önbellekten
+geliyor (`cached_tokens`), o yüzden giriş tarafı hem ucuz hem hızlı —
+**süreyi gerçekten çıkış belirliyor.**
+
+### Doğruluk: tek fişli kusursuz, çok fişli kullanılamaz
+
+Tek fişli 4 fotoğrafın **4'ü de tamamen doğru**, karma KDV bölmesi dahil:
+
+| Fotoğraf | Sonuç |
+|---|---|
+| MACROCENTER tek | %1 → 856,16 + %20 → 481,90 = 1.338,06 ✓ (kalem yolu, kuruşu kuruşuna) |
+| KOTON tek | %10 → 749,99 + %20 → 8,00 ✓ (tablo yolu) |
+| GÜRMEN tek | 14.826,00 %10 ✓ |
+| ERGÜNEY tek | 140,25 %10 ✓ |
+
+Çok fişli fotoğraflarda tablo tersine döndü: 4 fişi **5 belge** sayıyor, olmayan
+işletmeler uyduruyor (*"GÜNEŞİN GİYİM"*, *"TANIL İNŞ."*, *"VAKIF KATILIM
+BANKASI"*), GÜRMEN'i 14.826,00 yerine 1.426,82 okuyor. Bir fotoğrafta 4 kaydın
+**4'ü de yanlış** ve hiçbiri kodlanamadı.
+
+Bu, aynı fişlerle yapılan doğrudan karşılaştırma olduğu için **fiş fiş bölme
+için elimizdeki en güçlü kanıt**: tek tek çekilince 4/4, bir arada çekilince
+neredeyse tamamen yanlış.
+
+### Turun getirdiği iki düzeltme
+
+Bkz. §5b — ikisi de bu turda ortaya çıktı:
+1. `max_tokens` tavanı yoktu; bir fotoğraf 16.384 token yaktı ve kayboldu.
+2. Kapı 2'nin gevşetilmiş toleransı uydurulmuş bir `%8` dilimini kabul etti.
+
+### Turun doğruladığı şey
+
+Çıktıdan `ad`/`gerekce`/`konum`/`guven` kaldırmanın doğruluğu **bozmadığı**
+görüldü: MACROCENTER kalem yolundan geçti ve kuruşu kuruşuna bölündü. Bu
+kaldırmalar ölçülmeden yapılmıştı, artık ölçüldü.
+
+### Düzeltmelerden sonra tekrar
+
+`Image (1)` ve `Image (7)` yeniden çalıştırıldı:
+- `Image (1)`: MACROCENTER artık üç yanlış kod yerine tek `"Uyarı"`; KOTON
+  kodlarını koruyor. (Bu turda model farklı bir kırılım verdi ve **Kapı 1**
+  yakaladı — sonuç aynı: yanlış koda dönüşmedi.)
+- `Image (7)`: **çökmedi**, 959 token. Dürüst not: tekrara bu sefer hiç
+  girmedi, yani tavanın döngüyü kestiği değil fotoğrafın okunabildiği
+  gözlendi. Tavan bundan sonrası için sigorta.
+
+---
+
 ## 6. Bilinen sınırlar
 
-**Çok fişli fotoğraflar çalışmıyor.** 4 fişlik bir karede hiçbiri doğru
-okunmuyor — hem eski hem yeni istemle aynı. Sebep çözünürlük: 3024×4032'lik
-fotoğraf modele fiilen 1024×768 olarak gidiyor, dört fiş bu genişliği paylaşınca
-her birine ~250 piksel düşüyor. Kırpma burada devreye girmiyor çünkü fişler
-kareyi zaten dolduruyor. **Daha yüksek çözünürlüklü çekmek çözmez** (2048 sınırı
-zaten devrede); kadraj çözer.
+**Çok fişli fotoğraflar çalışmıyor.** §5c'de 4 fotoğrafla ölçüldü: belge sayısı
+yanlış (4 fişe 5 diyor), olmayan işletmeler uyduruluyor, tutarlar 10 kat
+şaşabiliyor. Sebep çözünürlük: 3024×4032'lik fotoğraf modele fiilen 1024×768
+olarak gidiyor, dört fiş bu genişliği paylaşınca her birine ~250 piksel düşüyor.
+Kırpma burada devreye girmiyor çünkü fişler kareyi zaten dolduruyor.
+**Daha yüksek çözünürlüklü çekmek çözmez** (2048 sınırı zaten devrede); kadraj
+çözer — aynı fişler tek tek çekildiğinde 4/4 doğru okunuyor.
 
 **Katalog kapsamı asıl darboğaz.** `%1` oranı 22 kategoriden sadece 7'sinde var
 (P tarafında): `saglik`, `kirtasiye`, `temizlik_yikama`, `yurtici_seyahat`,
@@ -320,28 +383,58 @@ kodsuz kalıyor.
 Bunların çözümü kodda değil, muhasebenin Excel'i genişletmesinde.
 
 **Model okuma hataları (kırpmadan sonra da kalanlar):**
-- MACROCENTER: parçalar 1334,06 topluyor, fiş 1338,06 — 4 TL'lik kalem kaçıyor
+- Çok fişli karede uydurulan işletme adları ve 10 kat şaşan tutarlar (§5c)
+- Karma fişte olmayan bir KDV dilimi uydurma (MACROCENTER `%8`) — Kapı 1/2
+  yakalıyor ama kayıt "Uyarı"ya düşüyor
 - Migros (eski test fişi): tarih 28/02/2023 iken 2023-02-20 okundu
+
+**Kategori seçimi zayıf olabiliyor.** ERGÜNEY (kahve) bir turda `yemek_icecek`,
+başka turda `yurtici_seyahat` seçildi. İkisi de kod üretiyor, yani sessiz bir
+hata — `hasWarning` false kalıyor.
 
 ---
 
 ## 7. Sırada ne var
 
-**Bir sonraki adım: çok fişli fotoğrafı fiş fiş bölüp her birini ayrı istekte
-göndermek.** Kullanıcı "oraya geçmeden önce beni bekle" dedi — **onay
-bekleniyor.**
+### Bir sonraki adım: fotoğrafı fiş fiş bölüp ayrı istek atmak
 
-Beklenen kazanç: tek fişe kırpılmış GÜRMEN 0/3 → 3/3 olmuştu; çok fişli karede
-her fişe aynı muameleyi yapmak benzer bir sıçrama getirmeli. Bedeli: istek sayısı
-(dolayısıyla maliyet) fiş sayısı kadar artar. Ama bugünkü tabloda çok fişli
-fotoğrafta zaten hiçbiri okunamıyor, yani karşılaştırma "pahalı ama doğru" ile
-"ucuz ama kullanılamaz" arasında.
+**ONAY BEKLİYOR.** Kullanıcı "oraya geçmeden önce beni bekle" dedi; o günden
+beri kırpma, karma KDV, dayanıklılık ve token kısma yapıldı ama bu adıma
+geçilmedi. **Bugün tek fotoğraf = tek istek = tek görsel** (testle doğrulandı).
 
-Açık sorular:
+Gerekçe artık ölçülü (§5c): aynı 4 fiş tek tek çekildiğinde **4/4 doğru**, bir
+arada çekildiğinde neredeyse tamamen yanlış. Tek fişe kırpılmış GÜRMEN de
+0/3 → 3/3 olmuştu.
+
+| | Bugün | Fiş fiş bölünce (tahmin) |
+|---|---|---|
+| İstek | 1 | fiş sayısı kadar (4) |
+| Maliyet | $0,018 | ~4 × $0,0136 = **$0,054** |
+| Süre | ~9 sn | paralel atılırsa ~5 sn, sırayla ~18 sn |
+| Doğruluk | kullanılamaz | tek fişli ölçümde 4/4 |
+
+Yani karşılaştırma "3 kat pahalı ama doğru" ile "ucuz ama kullanılamaz"
+arasında. Çözülmesi gereken teknik iş: fotoğrafta fişleri **ayırmak**
+(`_metin_kutusu`'nun sütun profili zaten fişler arası boşlukları görüyor, çok
+fişli karede kırpmayı devre dışı bırakan da o) ve kayıtları tek çıktıda
+birleştirirken `index` numaralamasını korumak.
+
+### Daha küçük açık işler
+
+- **`main` dalında commit edilmemiş değişiklik var**: `GORSEL_DETAYI = "high"`
+  ve bir test düzeltmesi. `deneme` birleştirilirken çakışacak.
+- `deneme` `main`'den 7 commit ileride, birleştirme yapılmadı.
+- `kirilim_al`'ın döndürdüğü `kaynak` hiçbir yerde kullanılmıyor (`_kaynak`).
+- Kategori seçimi sessizce yanlış olabiliyor (§6) — bunun bir kontrolü yok.
+
+### Kullanıcıya sorulacaklar
+
 1. Muhasebe Excel'e `%18` satırları ekleyecek mi?
 2. `Y` tipi kullanılıyor mu? Kullanılıyorsa `Y.001.0016` için `%1` ve `%10`
    satırları eklenmeli.
 3. Aşağı akışta `index`'in benzersiz olduğunu varsayan bir entegrasyon var mı?
+4. `konum` alanı çıktıdan kalktı; 4 fişli fotoğrafta eşleştirme için geri
+   istenir mi?
 
 ---
 
@@ -350,7 +443,20 @@ Açık sorular:
 - **Varsayılanlar sorulmadan değiştirilmiyor.** Ölçüm sunulur, kararı kullanıcı
   verir. (Model varsayılanı bir kez habersiz değiştirildi, geri alındı.)
 - **Testler ücretsiz/ücretli ayrımıyla.** `python test_fis.py` sahte sağlayıcıyla
-  çalışır, API'ye hiç istek gitmez — şu an **187 kontrol**. Gerçek fişler
+  çalışır, API'ye hiç istek gitmez — şu an **193 kontrol**. Gerçek fişler
   `--gorsel` ile, her görsel bir API çağrısı.
 - Her düzeltme için gerileme testi yazılıyor; gerekçe koda yorum olarak
   düşülüyor ki altı ay sonra "bu eşik neden böyle" sorusunun cevabı orada olsun.
+- **Testin gerçekten sınadığı doğrulanıyor.** Yeni yazılan her gerileme testi,
+  düzeltme geçici olarak geri alınıp çalıştırılıyor; düşmüyorsa test kördür.
+  (Bir kez yaşandı: test düzeltilen değeri değil belgeden gelen değeri
+  okuyordu, yani hiçbir şeyi sınamıyordu.)
+- **Teorik gerekçeyle eşik gevşetilmez.** Kapı 2 toleransı yuvarlama payı
+  hesabıyla 0,50'ye çıkarıldı; ilk gerçek turda yanlış bir bölmeyi kabul etti
+  ve geri alındı. Eşik değiştirmek için ölçüm gerekiyor.
+- **Ne silineceğine denetimle karar veriliyor.** İstemden alan çıkarmadan önce
+  kodun modelden okuduğu alanların tam listesi taranıyor; "herhalde
+  kullanılmıyor" yetmiyor.
+- **Ücretli ölçüm önce ücretsiz kanıtla destekleniyor.** Sahte sağlayıcıyla
+  kanıtlanabilen şey (kaç istek atıldığı, hangi gövde gittiği) API parasıyla
+  ölçülmüyor.
