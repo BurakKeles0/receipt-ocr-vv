@@ -135,6 +135,7 @@ BOLME_SERIT_ORANI = 0.5
 BOLME_MIN_SERIT_ORANI = 0.1
 BOLME_AZAMI_PARCA = 6       # daha fazlası şüpheli; bölme yapılmaz
 BOLME_PAY_ORANI = 0.01      # her parçanın etrafında bırakılan pay
+KUCUK_RESIM_KENARI = 480    # arayüzdeki parça önizlemesinin uzun kenarı (px)
 
 
 class ApiHatasi(Exception):
@@ -527,6 +528,24 @@ def gorsel_parcalari(yol):
     if len(parcalar) > 1:
         print(f"[bölme] {notu}", file=sys.stderr)
     return [_data_uri(b, mm) for b, mm in parcalar], notu
+
+
+def kucuk_resim(data_uri, kenar=None):
+    """Arayüzde gösterilecek küçük önizleme (data URI). Yapılamazsa None.
+
+    Parçaların tam boyu tarayıcıya geri gönderilmiyor: dört parçalık bir
+    cevap megabaytlara çıkardı. Ekranda daha küçük çiziliyor; uzun kenar
+    yüksek DPI'lı ekranda da net kalacak kadar büyük.
+    """
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(base64.b64decode(data_uri.partition(",")[2])))
+        im.thumbnail((kenar or KUCUK_RESIM_KENARI,) * 2)
+        tampon = io.BytesIO()
+        im.convert("RGB").save(tampon, "JPEG", quality=70)
+        return _data_uri(tampon.getvalue(), "image/jpeg")
+    except Exception:
+        return None
 
 
 def istek_gonder(yol, api_anahtari, govde=None, zaman_asimi=180):

@@ -652,6 +652,16 @@ def test_bolme():
     kontrol("istem bölünmüş belge ve fiş+slip için tek kayıt diyor",
             "iki parçaya bölünmüş" in istem and "POS slibi farklı parçalarda" in istem)
 
+    # 10) Arayüz önizlemesi: tam boy parça tarayıcıya geri gitmiyor.
+    kucuk = gpt_gorsel.kucuk_resim(dort)
+    kontrol("küçük resim üretildi", bool(kucuk) and kucuk.startswith("data:image/jpeg"),
+            str(kucuk)[:40])
+    kontrol("küçük resmin uzun kenarı sınırda",
+            bool(kucuk) and max(boyut(kucuk)) <= gpt_gorsel.KUCUK_RESIM_KENARI,
+            kucuk and boyut(kucuk))
+    kontrol("bozuk veride küçük resim None dönüyor, çökmüyor",
+            gpt_gorsel.kucuk_resim("data:image/jpeg;base64,AAAA") is None)
+
     # 11) GERÇEK MODEL ÇIKTISI (bedava gerileme testi). Image (6)'nın bölünmüş
     #     hâlini gpt-4o böyle okudu: 4 fiş + POS slipleri, 6 kaydın 6'sı kodlu
     #     (doğrulama turu, 2026-09-11). Bu cevabın işlenişi değişmemeli.
@@ -737,6 +747,7 @@ def test_arayuz():
         kontrol("JSON görünümü düğmeleri sayfada",
                 b'id="gorunumJson"' in sayfa and b'id="gorunumListe"' in sayfa)
         kontrol("JSON indirme düğmesi sayfada", b'id="indir"' in sayfa)
+        kontrol("parça şeridi arayüzde çiziliyor", b"parca-serit" in sayfa)
 
         istek = urllib.request.Request(
             kok + "/api/sor",
@@ -787,6 +798,24 @@ def test_arayuz():
             kontrol("görünüm İngilizce sabit adlarla geliyor",
                     all(a in veri["gorunum"][0] for a in ("index", "supplier", "warnings")),
                     list(veri["gorunum"][0]))
+            kontrol("bölünmeyen fotoğrafta parça önizlemesi gelmiyor",
+                    veri.get("parcalar") == [], veri.get("parcalar"))
+
+        # Bölünen fotoğrafın parçaları küçük resim olarak geliyor: kullanıcı
+        # yanlış bir kesimi görsün. Tam boy geri gönderilmiyor.
+        seritli = "data:image/jpeg;base64," + base64.b64encode(_bayt(_seritli_gorsel(
+            [(60, 150, 300, 1450), (360, 150, 600, 1250),
+             (660, 150, 900, 1050), (960, 150, 1140, 850)]))).decode()
+        istek = urllib.request.Request(
+            kok + "/api/fis", data=json.dumps({"gorseller": [seritli]}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(istek, timeout=30) as c:
+            veri = json.loads(c.read())
+        parca = veri.get("parcalar") or []
+        kontrol("bölünen fotoğrafın dört parçası küçük resim olarak geldi",
+                len(parca) == 4, len(parca))
+        kontrol("küçük resimler gerçekten küçük (tam boy geri gönderilmiyor)",
+                parca and all(len(p) < 100_000 for p in parca), [len(p) for p in parca])
 
         # /api/istem dosyadaki metni veriyor mu?
         with urllib.request.urlopen(kok + "/api/istem", timeout=10) as c:

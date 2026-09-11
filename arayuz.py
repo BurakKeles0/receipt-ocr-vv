@@ -192,7 +192,9 @@ class Sunucu(BaseHTTPRequestHandler):
             return
         if len(gorseller) > 1:
             # Her fotoğraf ayrı bir belge kümesi; tek istekte birleştirmek
-            # "hangi fiş hangi fotoğraftaydı" bilgisini kaybettirir.
+            # "hangi fiş hangi fotoğraftaydı" bilgisini kaybettirir. (Bir
+            # fotoğrafı fiş fiş bölmek bundan farklı: parçalar aynı
+            # fotoğraftan geliyor, o bilgi kaybolmuyor — bkz. BELGE_BOLME.)
             self._json({"hata": "Fiş modunda tek seferde bir fotoğraf işlenir."}, 400)
             return
 
@@ -215,8 +217,12 @@ class Sunucu(BaseHTTPRequestHandler):
 
         # Çalıştırma bilgileri fiş JSON'unun DIŞINDA duruyor; arayüz bunları
         # token satırında gösteriyor, indirilen JSON'a karışmıyorlar.
+        # Fotoğraf bölündüyse parçaların küçük resimleri de gidiyor: kullanıcı
+        # "dört fiş, dört parça" diye bakışta doğrulasın. Yanlış bir kesimi
+        # yakalayacak aritmetik bir kapı yok; bu, sessiz hatayı görünür yapıyor.
+        parcalar = [k for k in (cekirdek.kucuk_resim(p) for p in ek["parcalar"]) if k]
         self._json({"fis": sonuc, "gorunum": ek["gorunum"], "ozet": ek["ozet"],
-                    "model": ek["model"],
+                    "model": ek["model"], "parcalar": parcalar,
                     "kullanim": {"prompt_tokens": ek["kullanim"]["giris"],
                                  "completion_tokens": ek["kullanim"]["cikis"]}})
 

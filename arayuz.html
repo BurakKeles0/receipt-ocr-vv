@@ -133,6 +133,16 @@
   .fis-kod { font-family: ui-monospace, Consolas, monospace; font-size: 13px; margin: 5px 0; }
   .fis-alan { color: var(--soluk); font-size: 12.5px; }
   .fis-uyari { color: #d97706; font-size: 12.5px; margin-top: 5px; }
+  /* Bölünmüş fotoğrafın parçaları: kesim bakışta doğrulansın */
+  .parca-serit { margin-bottom: 12px; }
+  .parca-serit .baslik { font-size: 12.5px; color: var(--soluk); margin-bottom: 6px; }
+  .parca-serit .resimler { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .parca-serit figure { margin: 0; flex: 0 0 auto; text-align: center; }
+  .parca-serit img {
+    height: 170px; width: auto; display: block;
+    border-radius: 6px; border: 1px solid var(--kenar); background: #fff;
+  }
+  .parca-serit figcaption { font-size: 11px; color: var(--soluk); margin-top: 3px; }
   details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--soluk); }
   details[open] summary { margin-bottom: 8px; }
 </style>
@@ -296,7 +306,7 @@ async function gonder() {
     });
     const veri = await cevap.json();
     if (veri.hata) yaz("HATA: " + veri.hata, true);
-    else if (veri.fis) fisYaz(veri.fis, veri.gorunum, veri.ozet);
+    else if (veri.fis) fisYaz(veri.fis, veri.gorunum, veri.ozet, veri.parcalar || []);
     else yaz("Beklenmeyen cevap biçimi.", true);
 
     const sn = ((Date.now() - baslangic) / 1000).toFixed(1);
@@ -316,9 +326,13 @@ async function gonder() {
    boş alana bakıp "veri gelmemiş" sanılmasın diye sebebi de yazıyoruz. */
 /* fis      : yapılandırılabilir çıktı (JSON görünümü ve indirme için)
    gorunum  : sabit adlı kayıtlar (kartları çizmek için) — kullanıcı
-              ayarlar.MASRAF_CIKTI_ALANLARI'nı değiştirse de kartlar bozulmaz */
-function fisYaz(fis, gorunum, sayac, sakla = true) {
-  if (sakla) { sonFis = fis; sonGorunum = gorunum; sonOzet = sayac; fisDugmeleri(true); }
+              ayarlar.MASRAF_CIKTI_ALANLARI'nı değiştirse de kartlar bozulmaz
+   parcalar : fotoğraf bölündüyse parçaların küçük resimleri (yoksa boş) */
+function fisYaz(fis, gorunum, sayac, parcalar = [], sakla = true) {
+  if (sakla) {
+    sonFis = fis; sonGorunum = gorunum; sonOzet = sayac; sonParcalar = parcalar;
+    fisDugmeleri(true);
+  }
   const kap = document.createElement("div");
   const ozet = document.createElement("div");
   ozet.className = "fis-ozet";
@@ -327,6 +341,32 @@ function fisYaz(fis, gorunum, sayac, sakla = true) {
   ozet.textContent = `${sayac.fis_sayisi} belge · ${sayac.kayit_sayisi} kayıt · `
                    + `${sayac.kod_atanan} kayda masraf kodu atandı`;
   kap.append(ozet);
+
+  // Fotoğraf fiş fiş bölündüyse parçaları göster. Bölmenin doğruluğunu
+  // sınayan aritmetik bir kapı yok: yanlış kesimi yakalayacak tek şey göz.
+  // Bölme yoksa şerit hiç çizilmez, ekran tek fişli akışta eskisi gibi.
+  if (parcalar.length) {
+    const serit = document.createElement("div");
+    serit.className = "parca-serit";
+    const bas = document.createElement("div");
+    bas.className = "baslik";
+    bas.textContent = `Fotoğraf ${parcalar.length} parçaya bölündü — `
+                    + `her parçada tek bir fiş olmalı`;
+    const resimler = document.createElement("div");
+    resimler.className = "resimler";
+    parcalar.forEach((p, i) => {
+      const fig = document.createElement("figure");
+      const img = document.createElement("img");
+      img.src = p;
+      img.alt = `parça ${i + 1}`;
+      const alt = document.createElement("figcaption");
+      alt.textContent = `parça ${i + 1}`;
+      fig.append(img, alt);
+      resimler.append(fig);
+    });
+    serit.append(bas, resimler);
+    kap.append(serit);
+  }
 
   for (const u of sayac.uyarilar || []) {
     const s = document.createElement("div");
@@ -381,6 +421,7 @@ function fisYaz(fis, gorunum, sayac, sakla = true) {
 let sonFis = null;          // en son fiş sonucu (yapılandırılabilir çıktı)
 let sonGorunum = null;      // aynı sonucun sabit adlı hâli (kart çizimi)
 let sonOzet = null;         // sabit adlı sayaçlar (fis_sayisi/kod_atanan/uyarilar)
+let sonParcalar = [];       // bölünmüş fotoğrafın parça önizlemeleri
 
 function gorunumSec(json) {
   if (!sonFis) return;
@@ -390,7 +431,7 @@ function gorunumSec(json) {
     $("sonuc").textContent = JSON.stringify(sonFis, null, 2);
     $("sonuc").classList.remove("hatali");
   } else {
-    fisYaz(sonFis, sonGorunum, sonOzet, false);
+    fisYaz(sonFis, sonGorunum, sonOzet, sonParcalar, false);
   }
 }
 
