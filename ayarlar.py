@@ -125,6 +125,7 @@ KOD_YOK_ACIKLAMALARI = {
     "katalogda_yok": "Bu kategori ve %{oran} KDV oranı için masraf listesinde kod yok",
     "kdv_tutmuyor": "KDV tutarı orana uymuyor (%{oran} için {beklenen} TL beklenirken fişte {gelen} TL yazıyor); fişte birden fazla KDV oranı olabilir",
     "bolme_tutmadi": "Belge KDV oranlarına bölünemedi: parçaların toplamı {beklenen} TL olmalıyken {gelen} TL çıktı. Bir kalem atlanmış veya iki kez sayılmış olabilir",
+    "bolme_parca_tutmuyor": "Belge KDV oranlarına bölünemedi: %{oran} parçasının KDV'si oranına uymuyor ({beklenen} TL beklenirken {gelen} TL). Model okuyamadığı dilimi toplamdan hesaplamış olabilir",
     "bilinmiyor": "KDV okunamadı veya birden fazla KDV oranı var",
 }
 

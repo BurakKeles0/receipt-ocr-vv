@@ -1098,18 +1098,41 @@ def test_karma_bolme():
             "68.18" in aciklama and "35.0" in aciklama and "757.99" not in aciklama,
             aciklama)
 
-    # --- Kapı 3: bir parçanın KDV'si oranıyla uyumsuz -> bölme KORUNUR ---
-    # Belge TOPKDV'si parçaların toplamıyla uyumlu (35.00+44.70) ki Kapı 2
-    # geçsin; ama %1 parçasının KDV'si oranına göre 2.19 olmalıyken 35.00.
+    # --- Kapı 3: bir parçanın KDV'si oranıyla uyumsuz -> BÜTÜN bölme iptal ---
+    # Eskiden bölme korunuyor, yalnızca bozuk parça "Uyarı" alıyordu; gerçek
+    # veride kodlu kardeş iki kez yanlış çıktı (bkz. KARARLAR §5e). Belge
+    # TOPKDV'si parçaların toplamıyla uyumlu (35.00+44.70) ki Kapı 2 geçsin;
+    # ama %1 parçasının KDV'si oranına göre 2.19 olmalıyken 35.00.
     tek_bozuk = {**MIGROS, "kdv_tutari": 79.70, "kdv_kirilimi": [
         {"oran": 1,  "tutar": 220.85, "kdv_tutari": 35.00, "kategori": "yemek_icecek"},
         {"oran": 20, "tutar": 268.19, "kdv_tutari": 44.70, "kategori": "temizlik_yikama"}]}
     k = _kayitlar(tek_bozuk)["_gorunum"]
-    kontrol("tek parça bozuksa bölme korunur (Kapı 3)", len(k) == 2, len(k))
-    kontrol("bozuk parça kod alamaz, kardeşi alır",
+    kontrol("tek parça bozuksa bütün bölme iptal (Kapı 3)", len(k) == 1, len(k))
+    kontrol("iptal edilen belge kod almıyor, sebebi açıklamada",
             k[0]["expenseCode"] == ayarlar.KOD_YOK_ISARETI
-            and k[1]["expenseCode"] != ayarlar.KOD_YOK_ISARETI,
-            [x["expenseCode"] for x in k])
+            and "%1 parçasının KDV" in k[0]["expenseDescription"],
+            (k[0]["expenseCode"], k[0]["expenseDescription"]))
+
+    # Gerçek model cevabı (Image (9) ve (13), gpt-4o): ÇAĞRI'nın dört sütunlu
+    # tablosundan KDV HARİÇ sütunu (549,32) almış, %20'yi geriye hesaplamış
+    # (7,49). Kapı 1 ve 2 geçiyordu; %1 kaydı 549,32 ile UYARISIZ kodlanıyordu.
+    # Doğrusu: %1 -> 554,81 · %20 -> 2,00.
+    cagri = {"saglayici": "ÇAĞRI MAĞAZACILIK A.Ş.", "tarih": "2026-08-06",
+             "toplam_tutar": 556.81, "kdv_tutari": 5.82, "kdv_orani": None,
+             "karma_kdv": True, "kategori": "yemek_icecek", "kirilim_kaynagi": "tablo",
+             "kdv_kirilimi": [
+                 {"oran": 1, "tutar": 549.32, "kdv_tutari": 5.49, "kategori": "yemek_icecek"},
+                 {"oran": 20, "tutar": 7.49, "kdv_tutari": 0.33, "kategori": "temizlik_yikama"}],
+             "kalemler": []}
+    k = _kayitlar(cagri)["_gorunum"]
+    kontrol("ÇAĞRI (gerçek): geriye hesaplanan dilim kardeşine kod aldırmıyor",
+            len(k) == 1 and k[0]["expenseCode"] == ayarlar.KOD_YOK_ISARETI,
+            [(x["totalAmount"], x["expenseCode"]) for x in k])
+    kontrol("ÇAĞRI (gerçek): yanlış tutar hiçbir kayıtta kodlanmadı",
+            not any(x["expenseCode"] != ayarlar.KOD_YOK_ISARETI and x["totalAmount"] == 549.32
+                    for x in k))
+    kontrol("ÇAĞRI (gerçek): açıklama bozuk parçayı söylüyor",
+            "%20 parçasının KDV" in k[0]["expenseDescription"], k[0]["expenseDescription"])
 
     # --- Fallback asimetrisi: parçada diger_giderler DENENMEZ ---
     yakit = {**MIGROS, "kdv_tutari": 64.78, "kdv_kirilimi": [

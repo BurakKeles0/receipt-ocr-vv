@@ -401,6 +401,39 @@ def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
         uyarilar = uyarilar + [f"{atlanan} kırılım satırı 0,00 TL olduğu için "
                                f"kayıt üretilmedi."]
 
+    # Kapı 3 bir parçayı düşürürse BÜTÜN bölme iptal. Eskiden yalnızca o parça
+    # "Uyarı" alıyor, kardeşleri kodlarını koruyordu. ÖLÇÜLDÜ: gözlenen iki
+    # kısmi bölmenin ikisinde de kodlu kardeş YANLIŞTI — MACROCENTER 206,00
+    # (doğrusu 856,16) ve ÇAĞRI 549,32 (doğrusu 554,81; model dört sütunlu
+    # tablodan KDV hariç sütunu almış). Model okuyamadığı dilimi toplam tutsun
+    # diye geriye hesaplıyor: Kapı 1 geçiyor, KDV sütunu doğru okunduğu için
+    # Kapı 2 de. Tutarsızlık yalnızca geriye hesaplanan parçada görünüyor ama
+    # kardeşinin tutarını da güvenilmez yapıyor.
+    # İptal yalnızca KDV'si OKUNMUŞ ve oranına UYMAYAN parçada: türetilmiş KDV
+    # oranından hesaplandığı için sınanamaz; %18 gibi listede ya da katalogda
+    # karşılığı olmayan oranlar bölmeyi iptal ETMEZ — orada kırılım doğru,
+    # yalnızca kod yok.
+    bozuk = next((p for p in yazilacak
+                  if not p.get("turetildi") and p.get("kdv") is not None
+                  and p.get("toplam") and not _parca_kendi_icinde_tutarli(p)), None)
+    if bozuk is not None:
+        beklenen_kdv = round(bozuk["toplam"] * bozuk["oran"] / (100 + bozuk["oran"]), 2)
+        havuz = fis_havuzu(fis, kat, tip)
+        havuz["uyarilar"] = (uyarilar + dogrulama_uyarilari
+                             + [f"%{bozuk['oran']} parçasının KDV'si oranına uymuyor: "
+                                f"{beklenen_kdv} TL beklenirken {bozuk['kdv']} TL. "
+                                f"Kırılıma güvenilmedi, bölme yapılmadı."]
+                             + havuz["uyarilar"])
+        havuz["uyari_var"] = True
+        if havuz["kod"] == ayarlar.KOD_YOK_ISARETI:
+            havuz["aciklama"] = _aciklama_uret("bolme_parca_tutmuyor", bozuk["oran"],
+                                               beklenen_kdv, bozuk["kdv"])
+        else:
+            # Tek oranlı sayılıp kodlandı ama model çelişkili bir kırılım
+            # verdi: Kapı 1/2 çöküşündeki gibi insan gözü ayrıca baksın.
+            havuz["guven"] = "dusuk"
+        return [havuz]
+
     havuzlar = []
     for no, parca in enumerate(yazilacak, 1):
         # fallback=False: kullanıcı kararı — bir parçanın kategori+oranı
