@@ -148,8 +148,9 @@ cevap JSON olmadığı için fotoğrafın tamamı kayboldu. Fiş modunda cevap t
 kesilirse artık açık bir hata veriliyor, ayrıştırma hatası değil.
 
 Görsel detayı (`detail`) ayarlanamıyor, `gpt_gorsel.GORSEL_DETAYI` ile sabit
-`auto`: ölçüldüğünde `high` auto'ya göre kazanç sağlamıyor, `low` ise fişteki
-tutar/KDV satırlarını okunamaz hale getiriyordu.
+`high`: ölçüldüğünde `auto` zaten `high` seçiyor (aynı token), ama `auto`
+küçük bir görselde `low`'a düşebilir ve `low` fişteki tutar/KDV satırlarını
+okunamaz hale getiriyor.
 
 ---
 

@@ -81,7 +81,7 @@ sapma.
 |---|---|---|
 | `VARSAYILAN_SICAKLIK` | `0` | Aynı otopark fişi arka arkaya iki kez okutulduğunda bir seferinde %20, bir seferinde "karma KDV" çıkmıştı. Fiş okuma yaratıcılık işi değil. |
 | `EXIF_DUZELT` | `True` | **API EXIF etiketini uygulamıyor.** Aynı fotoğrafın etiketli/etiketsiz hâli gönderildiğinde aynı fişler farklı okundu; sonuç fotoğrafın nasıl çekildiğine bağlı hale geliyordu. |
-| `GORSEL_DETAYI` | `"auto"` (main'de `"high"`) | Ölçüldü: gpt-4o'da `auto` hep `high` seçiyor — 64×64'lük görselde bile ikisi de 269 token. `low` (99 token) fiş satırlarını okunamaz yapıyor. Ayarlanabilir olmaktan çıkarıldı: üç değerden ikisi ya nötr ya zararlı. |
+| `GORSEL_DETAYI` | `"high"` | **Kullanıcı kararı.** Ölçüldü: gpt-4o'da `auto` hep `high` seçiyor — 64×64'lük görselde bile ikisi de 269 token, yani fiş fotoğraflarında fark yok. `high` seviyeyi garantiye alıyor: `auto` küçük bir görselde `low`'a düşebilir ve `low` (99 token) fiş satırlarını okunamaz yapıyor. Ayarlanabilir olmaktan çıkarıldı: üç değerden ikisi ya nötr ya zararlı. |
 | Görsel küçültme | **YOK** | Ölçüldü: 4032×3024 ve 2048×1536 aynı görsel için ikisi de 784 token. OpenAI zaten kendi tarafında 2048'e indiriyor. Küçültmek token kazandırmadığı gibi metni bozma riski taşıyor (OCR projesinde 1400px'te "TOPLAM" → "OPLA"). |
 | `ARKA_PLAN_KIRP` | `True` | Aşağıda. |
 | Varsayılan model | `gpt-4o` | **Kullanıcı kararı.** gpt-5.4 ölçümde daha iyi (ters duran fişte 4o yanlış, 5.4 doğru) ama maliyet tercihi kullanıcının. |
@@ -921,10 +921,11 @@ depoya girmiyor.
 
 ### Daha küçük açık işler
 
-- **`main` dalında commit edilmemiş değişiklik var**: `GORSEL_DETAYI = "high"`
-  ve bir test düzeltmesi. `deneme` birleştirilirken çakışacak.
-- `deneme` `main`'den ileride (karma KDV, kırpma, dayanıklılık, bölme),
-  birleştirme yapılmadı.
+- ~~`main`'de commit edilmemiş değişiklik~~ ve ~~birleştirme~~: **yapıldı.**
+  `main` hızlı ileri sarma ile `deneme`'ye eşitlendi (27 commit, çakışma yok —
+  `main`'in kendi commit'i yoktu). `main`'deki test düzeltmesi zaten
+  `deneme`'de vardı, atıldı; `GORSEL_DETAYI = "high"` kullanıcı kararıyla
+  benimsendi (§3).
 - `kirilim_al`'ın döndürdüğü `kaynak` hiçbir yerde kullanılmıyor (`_kaynak`).
 - Kategori seçimi sessizce yanlış olabiliyor (§6) — bunun bir kontrolü yok.
 - Karma bölme çok fişli fotoğrafta kırılgan (MACROCENTER, §6) — ayrı iş.

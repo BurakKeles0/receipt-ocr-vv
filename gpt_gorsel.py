@@ -64,11 +64,14 @@ VARSAYILAN_MAX_TOKEN = 4000
 # ikisi ya nötr ya zararlı (ÖLÇÜLDÜ):
 #   auto -> büyük görsellerde zaten high gibi davranıyor (aynı fotoğrafta
 #           auto ve high ikisi de 784 token)
-#   high -> auto'ya göre kazanç yok
+#   high -> auto'ya göre kazanç yok, ama seviyeyi GARANTİ ediyor
 #   low  -> görsel tek 512x512 küçük resme iniyor; token düşer ama fişteki
 #           tutar/KDV satırları okunamaz hale gelir. Yanlış vergi verisi
 #           üretmektense token ödemeyi tercih ediyoruz.
-GORSEL_DETAYI = "auto"
+# KULLANICI KARARI: "high". Fiş fotoğraflarında auto ile farkı ölçülmedi
+# (ikisi de aynı token), ama auto küçük bir görselde low'a düşebilir ve orada
+# tutar satırları okunamaz hale gelir. Bedeli olmayan bir sigorta.
+GORSEL_DETAYI = "high"
 
 # --- Arka planı kırpma ------------------------------------------------------
 # Fotoğrafın boş masa kısmını atıp fişi kadraja doldurur. ÇÖZÜNÜRLÜĞE DOKUNMAZ.
