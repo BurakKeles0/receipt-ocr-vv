@@ -1041,6 +1041,23 @@ def test_arayuz():
                 servis({"image": "data:image/jpeg;base64," + gercek_jpeg,
                         "expenseType": "y"})[0] == 200)
 
+        # Eşzamanlılık sınırı: kuyrukta bekletmeden 503 + Retry-After.
+        for _ in range(arayuz.SERVIS_ESZAMANLI):
+            arayuz._servis_kapisi.acquire()
+        try:
+            kod_, cevap_, basliklar = servis({"image": jpeg, "expenseType": "p"})
+            kontrol("sınır dolunca 503 MESGUL dönüyor",
+                    kod_ == 503 and (cevap_.get("error") or {}).get("code") == "MESGUL",
+                    (kod_, cevap_))
+            kontrol("503 yanıtında Retry-After başlığı var",
+                    basliklar.get("Retry-After") == str(arayuz.SERVIS_BEKLE),
+                    basliklar.get("Retry-After"))
+        finally:
+            for _ in range(arayuz.SERVIS_ESZAMANLI):
+                arayuz._servis_kapisi.release()
+        kontrol("sınır boşalınca istek yine kabul ediliyor (kapı sızdırmıyor)",
+                servis({"image": "!!!", "expenseType": "p"})[0] == 400)
+
         # Sağlık ucu ücretsiz: OpenAI'a istek gitmemeli.
         once = len(cagrilar)
         with urllib.request.urlopen(kok + "/saglik", timeout=10) as c:
