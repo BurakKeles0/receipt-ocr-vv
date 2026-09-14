@@ -1008,6 +1008,11 @@ def test_arayuz():
                 ("base64 bozuk", {"image": "!!!", "expenseType": "p"}, 400, "IMAGE_BOZUK"),
                 ("görsel değil", {"image": base64.b64encode(b"duz metin" * 4).decode(),
                                   "expenseType": "p"}, 415, "IMAGE_TANINMADI"),
+                # BMP'yi TANIYORUZ ama OpenAI kabul etmiyor. Tanımasaydık
+                # biçim kontrolünden geçip 502 MODEL_HATASI'na dönerdi ve
+                # çağıran onu "tekrar denenebilir" sanıp boşuna yeniden denerdi.
+                ("BMP", {"image": base64.b64encode(b"BM" + b"x" * 60).decode(),
+                         "expenseType": "p"}, 415, "IMAGE_TANINMADI"),
                 ("HEIC", {"image": base64.b64encode(
                     b"\x00\x00\x00\x18ftypheic" + b"x" * 40).decode(),
                     "expenseType": "y"}, 415, "IMAGE_TANINMADI")):
@@ -1019,6 +1024,10 @@ def test_arayuz():
             b"\x00\x00\x00\x18ftypheic" + b"x" * 40).decode(), "expenseType": "y"})
         kontrol("HEIC mesajı ne yapılacağını söylüyor",
                 "JPEG" in (cevap_.get("error") or {}).get("message", ""), cevap_)
+        kod_, cevap_, _ = servis({"image": base64.b64encode(b"BM" + b"x" * 60).decode(),
+                                  "expenseType": "p"})
+        kontrol("BMP mesajı biçimi adıyla söylüyor",
+                "BMP" in (cevap_.get("error") or {}).get("message", ""), cevap_)
 
         kontrol("expenseType yazımları kabul ediliyor (p/P/personel/y/Y/yonetici)",
                 all(servis({"image": jpeg, "expenseType": t})[1].get("error", {})

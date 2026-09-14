@@ -57,8 +57,8 @@ Başka alan **göndermeyin**. Gönderilirse yok sayılır.
 
 | | |
 |---|---|
-| Biçim | JPEG, PNG, WEBP, BMP, GIF |
-| **Desteklenmeyen** | **HEIC** (iPhone varsayılanı) — çağıran taraf JPEG'e çevirmeli |
+| Biçim | **JPEG, PNG, WEBP, GIF** — dosyanın kendisi bu biçimlerden biri olmalı; base64 yalnızca o baytları JSON'a sığacak metne çevirir, biçimi değiştirmez. Servis base64'ü çözüp **baytların imzasına** bakar, dosya adına ya da uzantıya değil. Hareketli GIF'te yalnızca ilk kare okunur. |
+| **Desteklenmeyen** | **HEIC** (iPhone varsayılanı) ve **BMP** — çağıran taraf JPEG'e çevirmeli. İkisi de tanınır ve `415 IMAGE_TANINMADI` ile geri çevrilir; hata mesajı biçimin adını söyler. |
 | Boyut | Çözülmüş hâli en fazla **15 MB**; istek gövdesi en fazla **40 MB** |
 | Çözünürlük | Alt sınır yok. **Küçültmeyin** — servis fotoğrafı tam çözünürlükte kullanıyor, EXIF dönüşünü düzeltip fişin dışını kendisi kırpıyor. Çağıran tarafta ön işleme gerekmiyor. |
 
@@ -233,7 +233,7 @@ Boş olsa bile alan her zaman vardır. **Doluysa insan incelemesine gitmeli.**
 | 400 | `EXPENSETYPE_GECERSIZ` | `p`/`y` değil | ❌ hayır |
 | 400 | `GOVDE_BOZUK` | gövde geçerli JSON değil | ❌ hayır |
 | 413 | `IMAGE_BUYUK` | 15 MB üstü görsel / 40 MB üstü gövde | ❌ hayır — küçültüp gönderin |
-| 415 | `IMAGE_TANINMADI` | görsel değil ya da HEIC | ❌ hayır — biçim çevirin |
+| 415 | `IMAGE_TANINMADI` | görsel değil, ya da HEIC/BMP | ❌ hayır — biçim çevirin |
 | **502** | `MODEL_HATASI` | OpenAI erişilemedi / kota / görseli reddetti | ✅ **evet**, geri çekilerek |
 | **503** | `MESGUL` | eşzamanlılık sınırı doldu | ✅ **evet**, `Retry-After` kadar bekleyip |
 | **503** | `KATALOG_YOK` | `Masraf Listesi.xlsx` okunamadı | ⚠️ sunucu sorunu — bildirin |
@@ -421,6 +421,6 @@ Canlıya almadan önce çağıran sistemde doğrulanmalı:
 - [ ] Yanıt UTF-8 okunuyor, Türkçe karakterler bozulmuyor
 - [ ] `totalAmount` decimal tipine alınıyor
 - [ ] `vatRate`, `date`, `receiptDescription` null gelebiliyor
-- [ ] HEIC görseller JPEG'e çevriliyor
+- [ ] HEIC ve BMP görseller JPEG'e çevriliyor
 - [ ] 15 MB üstü görseller küçültülüyor
 - [ ] Servis adresi yapılandırmadan okunuyor

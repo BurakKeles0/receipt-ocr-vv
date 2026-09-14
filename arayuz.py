@@ -44,13 +44,24 @@ SERVIS_BEKLE = 5                         # 503 döndüğünde Retry-After (saniy
 _servis_kapisi = threading.Semaphore(SERVIS_ESZAMANLI)
 
 # Görsel biçimi imzadan tanınıyor: Pillow isteğe bağlı olduğu için ona
-# güvenemiyoruz, ayrıca HEIC'i (iPhone varsayılanı) ayrıca söylemek istiyoruz.
+# güvenemiyoruz. TANIDIĞIMIZ biçim, DESTEKLEDİĞİMİZ biçimden geniş: BMP ve
+# HEIC'i bilerek tanıyoruz ki çağırana "bunu JPEG'e çevir" diyebilelim.
+# Tanımasaydık BMP biçim kontrolünden geçer, OpenAI reddeder ve çağıran
+# 502 MODEL_HATASI alırdı — belgede "tekrar denenebilir" yazan kod. İstemci
+# asla başarılı olmayacak bir isteği tekrar tekrar denerdi.
 _IMZALAR = ((b"\xff\xd8\xff", "jpeg"), (b"\x89PNG\r\n\x1a\n", "png"),
             (b"BM", "bmp"), (b"GIF87a", "gif"), (b"GIF89a", "gif"))
 
+# OpenAI'ın kabul ettikleri. Hareketli GIF'te yalnızca ilk kare okunur.
+DESTEKLENEN_GORSEL = ("jpeg", "png", "webp", "gif")
+
 
 def _gorsel_turu(bayt):
-    """Bayt imzasından biçimi döndürür; tanınmazsa None, HEIC ise "heic"."""
+    """Bayt imzasından biçimi döndürür; tanınmazsa None.
+
+    Desteklenmeyen ama TANINAN biçimler de dönüyor ("bmp", "heic") ki
+    çağırana ne yapacağı söylenebilsin. Bkz. DESTEKLENEN_GORSEL.
+    """
     for imza, ad in _IMZALAR:
         if bayt.startswith(imza):
             return ad
@@ -298,10 +309,11 @@ class Sunucu(BaseHTTPRequestHandler):
                               f"{SERVIS_AZAMI_GORSEL // 1024 // 1024} MB.")
             return
         tur = _gorsel_turu(bayt)
-        if tur is None or tur == "heic":
-            self._servis_hata(415, "IMAGE_TANINMADI",
-                              "HEIC desteklenmiyor, JPEG'e çevirin." if tur == "heic"
-                              else "İçerik tanınan bir görsel değil (JPEG/PNG/WEBP/BMP/GIF).")
+        if tur not in DESTEKLENEN_GORSEL:
+            self._servis_hata(
+                415, "IMAGE_TANINMADI",
+                f"{tur.upper()} desteklenmiyor, JPEG'e çevirin." if tur else
+                "İçerik tanınan bir görsel değil (JPEG/PNG/WEBP/GIF).")
             return
 
         # Eşzamanlılık sınırı: aşılırsa kuyrukta bekletmiyoruz, hemen 503.
