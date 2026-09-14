@@ -588,11 +588,15 @@ def _bozuk_kayit(belge_no, kat, tip, hata):
     return havuz
 
 
-def hepsini_isle(cevap, tip=None, alanlar=None):
+def hepsini_isle(cevap, tip=None, alanlar=None, beklenen_belge=None):
     """Modelin {fis_sayisi, fisler} çıktısını masraf kayıtlarına çevirir.
 
     alanlar verilmezse ayarlar.MASRAF_CIKTI_ALANLARI kullanılır.
     Katalog bir kez yüklenip bütün fişlerde paylaşılıyor.
+
+    beklenen_belge: fotoğraf kaç BELGEYE kesildiyse o sayı. Uzun bir parça iki
+    görsele bölündüğünde model iki yarıyı iki belge sanabilir; modelin bundan
+    fazla belge döndürmesi uyarı üretiyor. None ise kontrol yapılmıyor.
     """
     fisler = cevap.get("fisler") or []
     kat = katalog.yukle()
@@ -617,6 +621,17 @@ def hepsini_isle(cevap, tip=None, alanlar=None):
         except Exception as hata:
             genel_uyarilar.append(f"{i}. belge işlenemedi: {hata}")
             havuzlar.append(_bozuk_kayit(i, kat, tip, hata))
+
+    # Uzun parça ikiye bölündüğünde model iki yarıyı İKİ BELGE sanabilir.
+    # Aritmetik kapılar bunu göremez: üçü de TEK belgenin içini sınıyor, yani
+    # uydurulmuş ikinci bir belge kendi içinde tutarlı olup kod alabilir
+    # (ÖLÇÜLDÜ §5c: uydurulan işletmeler kapılardan geçmişti). Onun için sayıya
+    # bakan ayrı bir uyarı var; bölme yapılmadıysa hiç sorulmuyor.
+    if beklenen_belge is not None and len(fisler) > beklenen_belge:
+        genel_uyarilar.append(
+            f"Fotoğraf {beklenen_belge} belgeye kesilmişti ama model "
+            f"{len(fisler)} belge döndürdü: bir fişin iki yarısı iki ayrı kayıt "
+            f"olmuş olabilir.")
 
     bildirilen = cevap.get("fis_sayisi")
     if bildirilen is not None and bildirilen != len(fisler):

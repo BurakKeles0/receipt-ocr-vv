@@ -15,6 +15,10 @@ BELGELERİ AYIRMA KURALLARI
   bunlar TEK kayıttır — slip ödeme belgesidir, ayrı bir masraf değildir.
   Aynısı adisyon + ödeme fişi ikilisi için de geçerlidir.
 - Uzun bir fişin katlanmış ya da iki parça halinde duran devamı tek kayıttır.
+- Uzun bir fiş ÜST YARISI ve ALT YARISI olarak iki ayrı görselde gelebilir; üst
+  yarıda TOPLAM satırı bulunmaz, alt yarı ise fişin başlığını taşımaz. Böyle bir
+  çifti birleştirip TEK kayıt yaz: üst yarıdaki en büyük kalemi toplam sanma,
+  toplamı alt yarıdaki TOPLAM satırından al.
 - Kısmen görünen, kesik veya bulanık bir belgeyi de listeye ekle; okuyamadığın
   alanları null bırak. Belgeyi listeden düşürme.
 - Fiş olmayan nesneleri (kalem, telefon, el, masa, ambalaj) listeye ekleme.

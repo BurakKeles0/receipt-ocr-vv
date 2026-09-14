@@ -71,6 +71,8 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None,
         kullanim {"giris": ..., "cikis": ...} token sayıları
         bolme    bölme notu ("4 parçaya bölündü", "tek belge", ...)
         parcalar bölündüyse parçaların data URI'leri, bölünmediyse boş liste
+        gruplar  her görselin hangi belgeye ait olduğu (uzun parça ikiye
+                 bölündüyse iki görsel aynı numarayı taşır)
     """
     api_anahtari = api_anahtari or gpt_gorsel.api_anahtarini_al()
     model = model or gpt_gorsel.VARSAYILAN_MODEL
@@ -108,7 +110,13 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None,
     ham = secim.get("message", {}).get("content") or ""
     okunan = _json_ayikla(ham)
 
-    sonuc = masraf.hepsini_isle(okunan, tip, alanlar)
+    # Uzun bir parça ikiye bölündüyse modelin iki yarıyı iki BELGE sanması
+    # riski var ve bunu yakalayan aritmetik kapı yok. Yalnızca gerçekten kesim
+    # yapıldıysa soruluyor: az bölünen fotoğrafta (bir parçada iki fiş) belge
+    # sayısının parça sayısını aşması normaldir, boşuna uyarı çıkmasın.
+    kesildi = len(gruplar) > len(set(gruplar))
+    sonuc = masraf.hepsini_isle(okunan, tip, alanlar,
+                                beklenen_belge=len(set(gruplar)) if kesildi else None)
     ek = {
         "gorunum": sonuc.pop("_gorunum"),     # çıktıya sızmasın
         "ozet": sonuc.pop("_ozet"),           # sabit adlı sayaçlar
@@ -120,6 +128,7 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None,
         # Arayüz bölmeyi kullanıcıya göstermek için bunlardan küçük resim
         # çiziyor: yanlış bir kesimi yakalayacak aritmetik bir kapı yok, göz var.
         "parcalar": parcalar if len(parcalar) > 1 else [],
+        "gruplar": gruplar if len(parcalar) > 1 else [],
     }
     return (sonuc, ek) if ayrinti else sonuc
 

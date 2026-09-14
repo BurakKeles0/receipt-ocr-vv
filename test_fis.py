@@ -281,8 +281,8 @@ def test_cikti_bicimi():
         kontrol("çıktı tam olarak dört anahtar",
                 sorted(cikti) == sorted(ayarlar.UST_DUZEY_ADLARI.values()), sorted(cikti))
         kontrol("model/süre/token/özet ayrı pakette",
-                sorted(ek) == ["bolme", "gorunum", "kullanim", "model", "ozet", "parcalar",
-                               "saniye"], sorted(ek))
+                sorted(ek) == ["bolme", "gorunum", "gruplar", "kullanim", "model", "ozet",
+                               "parcalar", "saniye"], sorted(ek))
         kontrol("token bilgisi ek'te duruyor", ek["kullanim"]["giris"] == 800, ek["kullanim"])
         kontrol("ayrinti verilmezse tek sözlük döner",
                 isinstance(fis_oku.oku("https://ornek.com/x.jpg", api_anahtari="k"), dict))
@@ -746,6 +746,24 @@ def test_bolme():
     kontrol("gruplar görsel sayısıyla aynı uzunlukta ve 1'den artıyor",
             len(gruplar) == len(parcalar) and sorted(set(gruplar)) == [1, 2], gruplar)
 
+    # 8e) ÇİFT BELGE UYARISI. Uzun parça ikiye bölündüğünde model iki yarıyı
+    #     İKİ BELGE sanabilir; üç kapının hiçbiri bunu göremez (hepsi TEK
+    #     belgenin içini sınıyor, uydurulmuş ikinci belge kendi içinde tutarlı
+    #     olup kod alabilir — §5c'de uydurulan işletmeler kapılardan geçmişti).
+    iki_belge = {"fis_sayisi": 2, "fisler": [
+        {**MIGROS, "saglayici": "A MARKET", "toplam_tutar": 100.0, "kdv_tutari": 9.09,
+         "kdv_orani": 10, "karma_kdv": False, "kdv_kirilimi": [], "kalemler": []},
+        {**MIGROS, "saglayici": "A MARKET", "toplam_tutar": 60.0, "kdv_tutari": 5.45,
+         "kdv_orani": 10, "karma_kdv": False, "kdv_kirilimi": [], "kalemler": []}]}
+    uy = masraf.hepsini_isle(iki_belge, "P", beklenen_belge=1)["_ozet"]["uyarilar"]
+    kontrol("kesilen belge sayısından fazla belge dönerse uyarı var",
+            any("iki yarısı" in u for u in uy), uy)
+    uy = masraf.hepsini_isle(iki_belge, "P", beklenen_belge=2)["_ozet"]["uyarilar"]
+    kontrol("sayı tutuyorsa uyarı yok", not any("iki yarısı" in u for u in uy), uy)
+    uy = masraf.hepsini_isle(iki_belge, "P")["_ozet"]["uyarilar"]
+    kontrol("kesim yapılmadıysa (beklenen_belge=None) hiç sorulmuyor",
+            not any("iki yarısı" in u for u in uy), uy)
+
     # 9) UÇTAN UCA (fis_oku.oku, sahte sağlayıcı). Çok fişli fotoğraf TEK
     #    istekte parça sayısı kadar görsel olarak gidiyor; tek fişli
     #    fotoğrafın isteği bölmeden öncekiyle birebir aynı.
@@ -768,6 +786,8 @@ def test_bolme():
                 gidenler[-1][1] is True, gidenler[-1][1])
         kontrol("parçalar arayüz için ek paketinde",
                 len(ek["parcalar"]) == 4 and "4 parça" in ek["bolme"], ek["bolme"])
+        kontrol("gruplar her görselin hangi belgeye ait olduğunu söylüyor",
+                ek["gruplar"] == [1, 2, 3, 4], ek["gruplar"])
 
         _, ek = fis_oku.oku(tek, api_anahtari="k", ayrinti=True)
         kontrol("tek fişli fotoğrafın isteği bölmeden öncekiyle birebir aynı (fis_oku)",
@@ -1545,6 +1565,8 @@ def test_istemler():
     kullanici = (KLASOR / "fis_kullanici_istemi.txt").read_text(encoding="utf-8")
     kontrol("sistem istemi çok-fiş anlatıyor", "BELGELERİ AYIRMA" in sistem)
     kontrol("POS slibi kuralı var", "slip" in sistem.lower())
+    kontrol("istemde fişin üst/alt yarısı kuralı var (uzun parça bölmesinin savunması)",
+            "ÜST YARISI" in sistem and "TOPLAM satırı bulunmaz" in sistem)
     kontrol("tutarlılık kontrolü kuralı var", "TUTARLILIK" in sistem)
     kontrol("çıktı fis_sayisi/fisler yapısında", '"fis_sayisi"' in sistem and '"fisler"' in sistem)
     eksik = [k for k in ayarlar.KATEGORI_GRUPLARI if f"- {k}:" not in kullanici]
