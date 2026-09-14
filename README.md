@@ -483,8 +483,18 @@ Kesim çizgisi bloğun kenarında değil gerçek masada: fişin seyrek kenarı (
 yaslı tutarlar, soldaki adet satırları) parçanın içinde kalıyor. Bölünen her
 parça ayrıca kırpılıyor.
 
+Kesilen parça hâlâ küçültülerek gidiyorsa (uzun kenarı 2048'i aşıyorsa) **boş
+bir banttan ikiye bölünüp iki görsel olarak** gönderilir: uzun bir market fişi
+3.000-4.000 piksel olduğu için OpenAI'nin 2048 tavanı detayın yarısına kadarını
+alıyordu. Ölçüldü (6 fotoğraf, A/B): kırılımı kodlanan belge **4/15 → 11/15**,
+uydurma ya da çift belge 0, yanlış kodlanan kayıt 0; maliyet fotoğraf başına
+$0,022 → $0,031. Arka planı daha çok kırpmak bunu çözmüyor (ölçüldü: ×1,017) —
+kayıp arka plandan değil fişin kendi uzunluğundan geliyor. Kapatmak için
+`gpt_gorsel.UZUN_PARCA_BOL = False`.
+
 **Tek fişli fotoğrafta hiçbir şey değişmez:** istek bölmeden öncekiyle birebir
-aynı (testle kilitli). Çok fişli fotoğraf birkaç saniye daha yavaş.
+aynı, uzun parça bölmesi o yola hiç girmez (testle kilitli). Çok fişli fotoğraf
+birkaç saniye daha yavaş.
 
 Bölmenin doğruluğunu sınayan aritmetik bir kapı yok, o yüzden **arayüzde
 görünür:** sonucun üstünde parçaların küçük resimleri çıkıyor. İstemde de bir
@@ -542,7 +552,7 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **275 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+gitmez. Şu an **294 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
 katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
 biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
 **çok fişli fotoğrafı bölme** (23 gerçek fotoğrafın profilleriyle — fotoğrafsız

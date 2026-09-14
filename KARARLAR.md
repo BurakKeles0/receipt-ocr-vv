@@ -34,8 +34,9 @@ Sunucular farklı portlarda: `main` 8765, `deneme` 8790 (`--port` ile).
 Son iş: çok fişli fotoğrafı belge belge bölme (§5d), üç commit —
 `19156e8` motor, `8a148d8` bağlantı + istem, `34044b4` arayüz — ve bu kayıt.
 Ardından ikinci tur (14 yeni fotoğraf, §5e) ve iki düzeltme: `98f32c5` Kapı 3'te
-bölme iptali, `47aa05e` kesim çizgisinin gerçek masaya taşınması. En son
-`83c522c`: kıymık süzgecinin sessiz kayıp açığı (§5f).
+bölme iptali, `47aa05e` kesim çizgisinin gerçek masaya taşınması. Ardından
+`83c522c`: kıymık süzgecinin sessiz kayıp açığı (§5f). En son uzun parça
+bölmesi (§5g): `bb25b6e` motor, `ff38434` bağlantı + istem, `2d5740d` arayüz.
 `c38cfbe`'ye kadar push edildi; sonrası **henüz push edilmedi**. `main`'e
 birleştirilmedi (§7).
 
@@ -85,6 +86,7 @@ sapma.
 | Varsayılan model | `gpt-4o` | **Kullanıcı kararı.** gpt-5.4 ölçümde daha iyi (ters duran fişte 4o yanlış, 5.4 doğru) ama maliyet tercihi kullanıcının. |
 | `VARSAYILAN_MAX_TOKEN` | `4000` | Tavansızken model bir fotoğrafta tekrara girip 16.384 token üretti (tek çağrı $0,17). Ölçülen en yüksek normal çıkış 927 token, yani 4000 dört kat pay bırakıyor. `--max-token 0` sınırı kaldırır. |
 | `BELGE_BOLME` | `True` | Çok fişli fotoğraf fiş fiş kesilip parçalar tek istekte gidiyor: aynı 4 fişin 3 fotoğrafında 12 belgenin 4'ü → 11'i doğru. `False` birebir bölmeden önceki boru hattı. Eşikler ve gerekçeleri §5d'de. |
+| `UZUN_PARCA_BOL` | `True` | Kesilen parça hâlâ küçültülerek gidiyorsa (uzun kenar >2800) boş banttan ikiye bölünüp iki görsel olarak gidiyor: kırılımı kodlanan belge 6 fotoğrafta 4/15 → 11/15, uydurma belge 0. Tek belgeli fotoğraf bu yola girmiyor. `False` birebir eski parçalar. Gerekçeler §5g'de. |
 
 ### Arka planı kırpma
 
@@ -226,6 +228,7 @@ daha kolay gözden kaçar.
 | Şerit sınavını bütün görsele göre ölçmek | **Ölçüldü:** kırpma kapalıyken 4 tek fişli fotoğrafın 4'ü de 3-5 parçaya bölünüyordu. Metin bölgesine göre ölçülüyor. |
 | Çöp parçayı (POS cihazı, kablo) yoğunlukla ayıklamak | **Ölçüldü:** çöp parça en yoğun bloğun %60'ı, gerçek ERGÜNEY fişi %52-56'sı — ayıran bir eşik yok. Çöp parçayı istemdeki kural ve arayüzdeki küçük resim karşılıyor. |
 | Fiş olamayacak kadar ince bloğu atıp bölmeye devam etmek | Uzun ince bir fiş hiçbir parçaya girmeden **sessizce kaybolurdu**. İnce blok bölmeyi tümden iptal ediyor. |
+| Parçaların dik ekseninde daha çok arka plan kırpmak | **Ölçüldü:** ×1,017 kazanç, 51 parçanın hiçbirinde %10'u geçmiyor. Parça kırpması zaten çalışıyor; kayıp arka plandan değil fişin kendi uzunluğundan geliyor (§5g). |
 | Parçalara girmeyen kıymık koşuyu kutuyu uzatarak kurtarmak | **Ölçüldü:** dağınık masada ilk parça 1075 piksel büyüyüp §5d'de atıldığı yazan çöpü (POS cihazı, kablo) geri alıyordu; Image (6) +749, Image (7) +711 px. Çözünürlük kazancını yiyor. Fiş kalınlığındaki koşu bunun yerine bölmeyi iptal ediyor (§5f). |
 | Image.jpg'yi de doğru bölmek için eşikleri gevşetmek | Aynı 9 fotoğrafa daha sıkı uydurmak olurdu (§8). Bugün 0/4 iken bölmeyle 3/4; kalan hata arayüzde görünüyor. |
 
@@ -652,6 +655,126 @@ geri alınınca düştüğü doğrulandı.
 
 ---
 
+## 5g. Uzun parçayı ikiye bölme
+
+Kullanıcının sorusuyla başladı: *"dikey kesince fişlerin altında ve üstünde
+fiş olmayan arka planlar kalıyor, onunla ilgili bir geliştirme doğruluğu
+değiştirir mi?"*
+
+### Arka plan fikri ölçüldü ve reddedildi
+
+O iş **zaten yapılıyor**: `belgelere_bol` her parçayı kestikten sonra
+`arka_plani_kirp`'ten geçiriyor (ör. `475x2115 -> 475x1360`, altındaki 755
+piksel masa şimdiden atılıyor). 51 parçanın hepsinde dik eksende daha da
+sıkıştırma denendi:
+
+| Dik eksende daha fazla kırpmanın kazancı | |
+|---|---|
+| Ortalama | **×1,017** |
+| En yüksek | ×1,08 |
+| %10'dan fazla kazanan parça | **0 / 51** |
+
+En kötü parçaların kırpma notu zaten **"kırpacak boş alan yok (%100)"**:
+kesecek arka plan kalmamış, parça uzun çünkü *fiş* uzun.
+
+### Kayıp nerede
+
+OpenAI iki adım uyguluyor: (1) uzun kenarı 2048 kutusuna sığdırıyor,
+(2) kısa kenarı 768'e ölçekliyor. İkincisi şerit biçimli parçalarda **büyütme**
+olduğu için bilgi eksiltmiyor — geriye tek kayıp olarak **2048 tavanı**
+kalıyor ve uzun bir market fişi 3.000-4.000 piksel olduğu için tam da o tavana
+çarpıyor.
+
+| Parçanın modele ulaşan detay oranı | Parça |
+|---|---|
+| 0,90-1,00 (kayıpsız) | 7 |
+| 0,75-0,90 | 13 |
+| 0,60-0,75 | 22 |
+| 0,51-0,60 | 9 |
+
+Ortalama **0,73**, en kötü 0,51. (Bölmeden önce bütün kare **0,30** alıyordu ve
+o oranı ortalama 2,8 fiş paylaşıyordu — §5d'nin kazancı orada.)
+
+### Kural
+
+Uzun kenarı **2800** pikseli aşan parça, ortadan ±%15'lik penceredeki **en boş
+profil indisinden** ikiye bölünüp iki görsel olarak gidiyor; iki yarı %6
+bindiriliyor ki banda denk gelen satır ikisinde de tam görünsün. Kesim yeri
+gözle doğrulandı: **22 gerçek kesimin hiçbiri bir metin satırının ortasından
+geçmiyor** (kesim noktalarının profil değeri 0-5/255, metin satırları ~224).
+
+İki sınırı var:
+
+- **Kazanç sınavı (`UZUN_PARCA_MIN_KAZANC = 1.15`).** Geniş bir parçada kısa
+  kenar 768 adımına takıldığı için kesmek hiç kazandırmıyor — gerçek vaka
+  1482×3399: 0,52 → 0,52. Kazanç sınanmadan kesilirse risk bedavaya alınmış
+  olurdu.
+- **Tek belgeli fotoğraf bu yola hiç girmiyor** (kullanıcı kararı). Uzun da olsa
+  tek fişli akış birebir korunuyor; altın eşitlik testi bunu kilitliyor.
+
+Eşik seçimi ölçümle: 2048 eşiği 51 parçanın 45'ini keserdi ama parça başına
+kazanç ×1,33'e düşüyor; 2800'de 26 parça kesiliyor ve kazanç ×1,46. Her kesim
+bir çift kayıt riski taşıdığı için kazancın büyük olduğu yerlerle sınırlandı.
+
+### Asıl risk: çift / uydurma belge
+
+Çözünürlük değil, **bir fişin iki KAYDA dönüşmesi**. Bunu yakalayan aritmetik
+kapı **yok**: üç kapı da tek bir belgenin içini sınıyor, uydurulmuş ikinci bir
+belge kendi içinde tutarlı olup kod alabilir — §5c'de uydurulan işletmeler
+(*"GÜNEŞİN GİYİM"*, *"TANIL İNŞ."*) tam da böyle geçmişti. İstemdeki
+"toplam_tutar belgedeki EN BÜYÜK tutardır" kuralı riski büyütüyor, çünkü bir
+fişin üst yarısında TOPLAM satırı yoktur.
+
+Üç savunma kuruldu:
+
+1. **İstem:** üst/alt yarı çiftinin tek kayıt olduğu, üst yarıdaki en büyük
+   kalemin toplam sanılmaması gerektiği açıkça yazıldı.
+2. **Sayı uyarısı:** `hepsini_isle(beklenen_belge=...)` — model kesilen belge
+   sayısından fazla belge döndürürse üst düzey uyarı. Yalnızca gerçekten kesim
+   yapıldıysa soruluyor (az bölünen fotoğrafta belge > parça normaldir).
+3. **Arayüz:** şerit "3 belgeye bölündü, 5 görsel gönderildi" diyor,
+   etiketler `belge 1 · 1/2`.
+
+### A/B ölçümü (6 fotoğraf, 12 çağrı, $0,32)
+
+Üretim koduna dokunmadan, scratchpad'de (Adım 0 yöntemi). Ücretli tura
+geçilmeden önce 22 kesimin hepsi kontak sayfasında gözle incelendi.
+
+| | A — bugünkü parçalar | B — uzun parça ikiye bölünmüş |
+|---|---|---|
+| Bulunan belge | 15 (doğrusu 15) | 15 (doğrusu 15) |
+| **Uydurma / çift belge** | 0 | **0** ← geçme çubuğu |
+| **Kırılımı kodlanan belge** | 4/15 | **11/15** |
+| Kodlanan kayıt | 8 | **22** |
+| Yanlış kodlanan kayıt | 0 | **0** |
+| Fotoğraf başına maliyet | $0,022 | $0,031 |
+| Ortalama süre | 10,1 sn | 12,4 sn |
+
+Kodlanan her kayıt bilinen doğru değerlerle denetlendi: MACROCENTER
+856,16 + 481,90, ÇAĞRI 554,81 + 2,00, KOTON 749,99 + 8,00.
+
+**AXİS'in doğru kırılımı elimizde yoktu**, B onu iki fotoğrafta birbirinden
+bağımsız olarak aynı okudu: %10 → 3.293,66 · %20 → 3.316,00. Toplamı belgenin
+toplamını (6.609,66), türetilen KDV'si belgenin TOPKDV'sini (852,09) kuruşu
+kuruşuna tutturuyor. İki oran için bu denklem sisteminin **tek çözümü** var,
+yani kırılım doğru. A hiçbir koşuda AXİS'i kodlayamamıştı.
+
+Maliyet tahmini şaştı, dürüst not: plan +%8 diyordu, gerçek **+%41**. Karo
+sayımı OpenAI'nin gerçek ölçümünü tutturmuyor; bundan sonra maliyet karo
+hesabıyla değil `usage` alanıyla tahmin edilecek.
+
+### Geri almak
+
+| Katman | Nasıl |
+|---|---|
+| Davranış | `gpt_gorsel.UZUN_PARCA_BOL = False` — birebir eski parçalar (testle kilitli) |
+| Tek fişli akış | Hiç dokunulmadı; altın eşitlik testi kilitliyor |
+| Kod | Üç commit: `bb25b6e` motor, `ff38434` bağlantı + istem, `2d5740d` arayüz |
+
+275 → 294 kontrol. Yeni testlerin düzeltme geri alınınca düştüğü doğrulandı.
+
+---
+
 ## 6. Bilinen sınırlar
 
 **Çok fişli fotoğraf: yalnızca yan yana, arası boş dizilmiş fişler bölünüyor**
@@ -668,6 +791,9 @@ dış-örneklem sınavında 11'i doğru bölündü (§5e). Bilinen durumlar:
 - **Parçalara girmeyecek, fiş kalınlığında bir metin varsa bölme iptal**
   ediliyor (§5f). 23 fotoğrafın hiçbirinde tetiklenmedi.
 - Çok fişli fotoğraf birkaç saniye daha yavaş (görsel tokenı artıyor).
+- **Uzun parça ikiye bölününce model iki yarıyı iki belge sanabilir.** Bunu
+  yakalayan aritmetik kapı yok; savunma istem, sayı uyarısı ve arayüz (§5g).
+  6 fotoğraflık ölçümde hiç olmadı ama örneklem küçük.
 - **Yan yatık dizilmiş fişler** (satır ekseninde bölünenler) modele yan yatık
   gidiyor, parça dikleştirilmiyor. İkinci turda kırılım 12'de 0, aynı parçalar
   dikleştirilince 12'de 3 (§5e).
@@ -760,7 +886,8 @@ depoya girmiyor.
 5. **Cevap bekliyor:** sıradaki iş hangisi — istem düzeltmelerinin ölçümü
    (dört sütunlu tablo, tekrar eden kalem, birim fiyat satırı, "toplam
    tutmuyorsa dilim uydurma"; ~$0,30) mi, yan yatık parçalar için yön
-   sorusu mu? (§5e)
+   sorusu mu? (§5e) Araya uzun parça bölmesi girdi ve yapıldı (§5g); bu iki
+   iş hâlâ açık.
 
 ---
 
@@ -769,7 +896,7 @@ depoya girmiyor.
 - **Varsayılanlar sorulmadan değiştirilmiyor.** Ölçüm sunulur, kararı kullanıcı
   verir. (Model varsayılanı bir kez habersiz değiştirildi, geri alındı.)
 - **Testler ücretsiz/ücretli ayrımıyla.** `python test_fis.py` sahte sağlayıcıyla
-  çalışır, API'ye hiç istek gitmez — şu an **275 kontrol**. Gerçek fişler
+  çalışır, API'ye hiç istek gitmez — şu an **294 kontrol**. Gerçek fişler
   `--gorsel` ile, her görsel bir API çağrısı.
 - Her düzeltme için gerileme testi yazılıyor; gerekçe koda yorum olarak
   düşülüyor ki altı ay sonra "bu eşik neden böyle" sorusunun cevabı orada olsun.
@@ -801,6 +928,9 @@ depoya girmiyor.
 - **Kısmi sonuca güvenilmiyor.** Bir bölmenin bir parçası tutarsızsa kardeşleri
   de geriye hesaplamayla üretilmiş olabilir: gözlenen beş kısmi bölmenin beşinde
   kodlu kardeş yanlıştı.
+- **Maliyet tahmini ölçümle doğrulanır.** Uzun parça bölmesinin görsel token
+  artışını karo hesabıyla +%8 tahmin etmiştim; gerçek fatura +%41 çıktı. Karo
+  sayımı OpenAI'nin gerçek ölçümünü tutturmuyor, `usage` alanı tutturuyor.
 - **"Zararsız" demeden önce ölç.** Bloklar arasında kalan kıymığın komşu
   parçaya gireceğini varsaymıştım; kutuların boşluğun ortasında buluşmadığı
   ancak iddiayı teste çevirince ortaya çıktı (§5f). Gerekçe yazarken kodun ne
