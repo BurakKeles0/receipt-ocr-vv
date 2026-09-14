@@ -583,6 +583,10 @@ sentetik); (12) ve (18)'deki üç kesimin kapandığı gerçek profillerle sına
 Gerçek ÇAĞRI cevabı Kapı 3 fikstürü oldu. İki düzeltmenin testleri de düzeltme
 kapatılınca düşüyor.
 
+İkinci turun ham model cevapları, kenar ölçümleri ve yama betikleri oturumun
+geçici klasöründe kaldı; kalıcı olması gerekenler fikstüre, testlere ve bu
+kayda taşındı.
+
 ---
 
 ## 6. Bilinen sınırlar
@@ -678,6 +682,10 @@ edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
 3. Aşağı akışta `index`'in benzersiz olduğunu varsayan bir entegrasyon var mı?
 4. `konum` alanı çıktıdan kalktı; 4 fişli fotoğrafta eşleştirme için geri
    istenir mi?
+5. **Cevap bekliyor:** sıradaki iş hangisi — istem düzeltmelerinin ölçümü
+   (dört sütunlu tablo, tekrar eden kalem, birim fiyat satırı, "toplam
+   tutmuyorsa dilim uydurma"; ~$0,30) mi, yan yatık parçalar için yön
+   sorusu mu? (§5e)
 
 ---
 
