@@ -1155,6 +1155,21 @@ def test_erisim():
         kontrol("sağlık ucu da serbest", iste("/saglik") == 200, iste("/saglik"))
         kontrol("401 dönen bir yol kalmadı",
                 not hasattr(arayuz, "PAROLA"), "PAROLA sabiti hâlâ var")
+
+        # SERVİS KİPİ: meşgul portta başka porta KAYMAMALI. Elde kullanımda
+        # kaymak kolaylık, serviste tehlike: çağıran 8000'e yapılandırılmışken
+        # servis sessizce 8001'e geçerse entegrasyon kırılır ve kimse görmez.
+        mesgul = sunucu.server_address[1]
+        kaydi = arayuz.sunucuyu_baslat("127.0.0.1", mesgul, tek_port=False)
+        kontrol("normal kipte meşgul port boş porta kayıyor",
+                kaydi.server_address[1] != mesgul, kaydi.server_address[1])
+        kaydi.server_close()
+        try:
+            arayuz.sunucuyu_baslat("127.0.0.1", mesgul, tek_port=True)
+            kontrol("servis kipinde meşgul port hata veriyor", False, "kaydı")
+        except SystemExit as hata:
+            kontrol("servis kipinde meşgul port hata veriyor",
+                    "meşgul" in str(hata), str(hata)[:60])
     finally:
         if sunucu:
             sunucu.shutdown()

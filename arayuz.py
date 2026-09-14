@@ -382,14 +382,24 @@ def lan_adresi():
         s.close()
 
 
-def sunucuyu_baslat(baglanma="127.0.0.1", ilk_port=ILK_PORT):
-    """İlk boş portu bulup sunucuyu döndürür."""
+def sunucuyu_baslat(baglanma="127.0.0.1", ilk_port=ILK_PORT, tek_port=False):
+    """İlk boş portu bulup sunucuyu döndürür.
+
+    tek_port=True (servis kipi): SADECE verilen port denenir. Elde kullanımda
+    boş porta kaymak kolaylık; SERVİSTE tehlike — çağıran sistem 8000'e
+    yapılandırılmışken servis sessizce 8001'e geçerse entegrasyon kırılır ve
+    kimse fark etmez. Serviste meşgul port, açık bir hatayla durmalı.
+    """
     son_hata = None
-    for port in range(ilk_port, ilk_port + 20):
+    for port in range(ilk_port, ilk_port + (1 if tek_port else 20)):
         try:
             return TekPortSunucu((baglanma, port), Sunucu)
         except OSError as hata:
             son_hata = hata
+    if tek_port:
+        sys.exit(f"HATA: {ilk_port} portu meşgul: {son_hata}\n"
+                 f"Servis kipinde başka porta geçilmez; portu boşaltın ya da "
+                 f"--port ile başka bir port verin.")
     sys.exit(f"HATA: boş port bulunamadı ({ilk_port}-{ilk_port + 19}): {son_hata}")
 
 
@@ -403,6 +413,9 @@ def main():
                         help="Aynı ağdaki diğer cihazlara aç (varsayılan: sadece bu makine)")
     parser.add_argument("--port", type=int, default=ILK_PORT,
                         help=f"Başlangıç portu (varsayılan: {ILK_PORT})")
+    parser.add_argument("--servis", action="store_true",
+                        help="Servis kipi: tarayıcı açılmaz, port meşgulse "
+                             "başka porta kaymaz (Windows Service için)")
     arg = parser.parse_args()
 
     API_ANAHTARI = cekirdek.api_anahtarini_al()   # anahtar yoksa burada anlaşılır hata verir
@@ -411,7 +424,7 @@ def main():
         sys.exit(f"HATA: arayuz.html bulunamadı: {HTML_YOLU}")
 
     baglanma = "0.0.0.0" if arg.ag else "127.0.0.1"
-    sunucu = sunucuyu_baslat(baglanma, arg.port)
+    sunucu = sunucuyu_baslat(baglanma, arg.port, tek_port=arg.servis)
     port = sunucu.server_address[1]
     adres = f"http://127.0.0.1:{port}/"
 
@@ -431,7 +444,9 @@ def main():
     print(f"\nVarsayılan model: {cekirdek.VARSAYILAN_MODEL}")
     print("Kapatmak için Ctrl+C\n")
 
-    threading.Timer(0.5, lambda: webbrowser.open(adres)).start()
+    # Servis 0. oturumda çalışır, masaüstü yoktur: tarayıcı açmak anlamsız.
+    if not arg.servis:
+        threading.Timer(0.5, lambda: webbrowser.open(adres)).start()
     try:
         sunucu.serve_forever()
     except KeyboardInterrupt:
