@@ -3,7 +3,7 @@
 Fiş okuma servisi — arayüzsüz, JSON giren JSON çıkan.
 
 Çalıştır:
-    python servis.py --host 0.0.0.0 --port 8000
+    python servis.py --host 0.0.0.0 --port 8001
 
 İki uç var, ikisi de JSON döner:
     POST /fis      {"image": <base64>, "expenseType": "p"|"y"}  -> masraf kayıtları
@@ -28,7 +28,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import gpt_gorsel as cekirdek
 
-VARSAYILAN_PORT = 8000
+# 8001, 8000 DEĞİL: aynı şirkette OCR projesinin fiş servisi 8000'de
+# çalışıyor (YRGCWEBSRV1) ve onun da ucu POST /fis. Aynı sunucuya
+# kurulursa port çakışır; farklı sunucuda bile aynı portu kullanmak
+# adresleri karıştırmayı kolaylaştırırdı.
+VARSAYILAN_PORT = 8001
 AZAMI_GOVDE = 40 * 1024 * 1024           # istek gövdesinin üst sınırı
 AZAMI_GORSEL = 15 * 1024 * 1024          # çözülmüş görselin üst sınırı
 ESZAMANLI = 8                            # aynı anda işlenen istek sayısı
@@ -274,8 +278,8 @@ def main():
 
     API_ANAHTARI = cekirdek.api_anahtarini_al()   # anahtar yoksa anlaşılır hata
 
-    # Port meşgulse BAŞKA PORTA GEÇMİYORUZ. Çağıran sistem 8000'e
-    # yapılandırılmışken servis sessizce 8001'e kaysa entegrasyon kırılır ve
+    # Port meşgulse BAŞKA PORTA GEÇMİYORUZ. Çağıran sistem 8001'e
+    # yapılandırılmışken servis sessizce 8002'ye kaysa entegrasyon kırılır ve
     # kimse fark etmez; meşgul port açık bir hatayla durmalı.
     try:
         sunucu = TekPortSunucu((arg.host, arg.port), Sunucu)

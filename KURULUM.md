@@ -54,9 +54,9 @@ Aynı sunucuya kuracaksanız üçünü de farklılaştırın:
 
 | | eski (OCR) | yeni |
 |---|---|---|
-| Port | 8000 | **8010** (ya da 5.1'de bulduğunuz boş port) |
+| Port | 8000 | **8001** (varsayılan; doluysa 5.1'de bulduğunuz boş port) |
 | Windows servisi | `FisServisi` | `FisOkumaV2` |
-| Güvenlik duvarı kuralı | `Fis Servisi 8000 - kurumsal ag` | `Fis Okuma V2 8010 - <cagiran>` |
+| Güvenlik duvarı kuralı | `Fis Servisi 8000 - kurumsal ag` | `Fis Okuma V2 8001 - <cagiran>` |
 
 Ayrı sunucuya kuracaksanız port çakışmaz, ama **ad ve uç benzerliği durur**:
 çağıran sisteme verilen adresin hangisi olduğu net olmalı.
@@ -227,7 +227,7 @@ Servis meşgul portta başka porta kaymaz, açık hatayla durur — ama hangi
 uygulamanın orada olduğunu önceden bilmek daha iyi:
 
 ```powershell
-$port = 8000
+$port = 8001
 $d = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
 if ($d) {
   "PORT $port MESGUL:"
@@ -239,7 +239,7 @@ if ($d) {
 Eski sistemlerde `Get-NetTCPConnection` yoksa:
 
 ```powershell
-netstat -ano | findstr ":8000"
+netstat -ano | findstr ":8001"
 ```
 
 **Port meşgulse oradaki uygulamayı DURDURMAYIN.** Başka bir port seçmek her
@@ -248,7 +248,7 @@ port bulmak için:
 
 ```powershell
 $dolu = (Get-NetTCPConnection -State Listen).LocalPort | Sort-Object -Unique
-8000..8100 | Where-Object { $_ -notin $dolu } | Select-Object -First 5
+8001..8100 | Where-Object { $_ -notin $dolu } | Select-Object -First 5
 ```
 
 Seçtiğiniz portu **not edin**: aynı numara 6. adımda (NSSM Arguments),
@@ -256,7 +256,7 @@ Seçtiğiniz portu **not edin**: aynı numara 6. adımda (NSSM Arguments),
 kullanılacak.
 
 > Aynı sunucuda eski OCR servisi varsa **8000 zaten dolu** olacaktır (bkz.
-> 0. bölümdeki çakışma uyarısı). Bu belgedeki `8000` örnekleri yerine
+> 0. bölümdeki çakışma uyarısı). Bu belgedeki `8001` örnekleri yerine
 > seçtiğiniz portu kullanın.
 
 > **Boş görünüyor ama bağlanamıyorsa:** Windows'ta `http.sys` bir portu
@@ -264,7 +264,7 @@ kullanılacak.
 > ama bağlanma başarısız olur. Kontrol:
 >
 > ```powershell
-> netsh http show urlacl | Select-String ":8000"
+> netsh http show urlacl | Select-String ":8001"
 > ```
 >
 > Bir satır dönerse o portu bırakın, başka bir port seçin.
@@ -273,7 +273,7 @@ kullanılacak.
 
 ```powershell
 cd C:\Services\fis-okuma
-python servis.py --host 0.0.0.0 --port 8000
+python servis.py --host 0.0.0.0 --port 8001
 ```
 
 ### 5.3 Sağlık ucunu kontrol edin
@@ -281,7 +281,7 @@ python servis.py --host 0.0.0.0 --port 8000
 Başka bir pencerede:
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/saglik
+Invoke-RestMethod http://127.0.0.1:8001/saglik
 ```
 
 Beklenen:
@@ -301,7 +301,7 @@ geçmeden düzeltin.
 
 ```powershell
 $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\gecici\test.jpg"))
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/fis" -Method Post -TimeoutSec 60 `
+Invoke-RestMethod -Uri "http://127.0.0.1:8001/fis" -Method Post -TimeoutSec 60 `
     -ContentType "application/json" `
     -Body (@{image=$b; expenseType="p"} | ConvertTo-Json)
 ```
@@ -311,7 +311,7 @@ Pencereyi **Ctrl+C** ile kapatın.
 
 > `--host 0.0.0.0` olmadan servis yalnızca `127.0.0.1` dinler ve başka
 > makineden erişilemez. Port meşgulse servis **başka porta kaymaz**, açık bir
-> hatayla durur: kaysaydı çağıran sistem 8000'e yapılandırılmışken servis
+> hatayla durur: kaysaydı çağıran sistem 8001'e yapılandırılmışken servis
 > sessizce 8001'e geçer, entegrasyon kırılır ve kimse fark etmezdi.
 
 ---
@@ -346,7 +346,7 @@ Açılan pencerede:
 |---|---|
 | Path | `C:\Users\...\python.exe` — hangi python olduğunu `where python` ile bulun |
 | Startup directory | `C:\Services\fis-okuma` |
-| Arguments | `servis.py --host 0.0.0.0 --port 8000` |
+| Arguments | `servis.py --host 0.0.0.0 --port 8001` |
 
 **Details sekmesi**
 
@@ -381,7 +381,7 @@ Tamamen arayüzden, ek program gerektirmez. Başlat → **Görev Zamanlayıcı**
   çalıştır"; ☑ "En yüksek ayrıcalıklarla çalıştır"
 - **Tetikleyiciler** → Yeni → "Başlangıçta"
 - **Eylemler** → Yeni → Program: `python.exe`'nin tam yolu; Bağımsız
-  değişkenler: `servis.py --host 0.0.0.0 --port 8000`; Başlangıç yeri:
+  değişkenler: `servis.py --host 0.0.0.0 --port 8001`; Başlangıç yeri:
   `C:\Services\fis-okuma`
 - **Ayarlar:** ☑ "Görev başarısız olursa yeniden başlat" (her 1 dakikada, 3 kez)
 
@@ -408,10 +408,10 @@ Başlat → **Gelişmiş Güvenlik Özellikli Windows Defender Güvenlik Duvarı
 (`wf.msc`) → **Gelen Kuralları** → sağdan **Yeni Kural**:
 
 1. Kural türü: **Bağlantı Noktası**
-2. **TCP**, Belirli yerel bağlantı noktaları: `8000`
+2. **TCP**, Belirli yerel bağlantı noktaları: `8001`
 3. **Bağlantıya izin ver**
 4. Profil: **Etki Alanı** ve **Özel** (Genel'i işaretlemeyin)
-5. Ad: `Fis Okuma Servisi 8000 - <cagiran-makine>`
+5. Ad: `Fis Okuma Servisi 8001 - <cagiran-makine>`
 
 Kural oluştuktan sonra **çift tıklayın** → **Kapsam** sekmesi → "Uzak IP
 adresi" altında **Bu IP adresleri** → çağıran makinelerin IP'lerini ekleyin.
@@ -427,7 +427,7 @@ adresi" altında **Bu IP adresleri** → çağıran makinelerin IP'lerini ekleyi
 Başka bir makineden (çağıran sistemin makinesi olmalı):
 
 ```powershell
-Invoke-RestMethod http://<sunucu>:8000/saglik
+Invoke-RestMethod http://<sunucu>:8001/saglik
 ```
 
 Kontrol listesi:
@@ -450,7 +450,7 @@ Kontrol listesi:
 | Başka makineden erişilemiyor | Güvenlik duvarı kuralının **Kapsam** sekmesindeki IP listesi; ayrıca servisin `--host 0.0.0.0` ile çalıştığından emin olun (verilmezse yalnızca `127.0.0.1` dinler) |
 | İstekler 502 `MODEL_HATASI` | `api.openai.com:443` çıkış izni yok, anahtar geçersiz ya da kota bitmiş |
 | İstekler 503 `MESGUL` | Aynı anda 8'den fazla istek geliyor; çağıran taraf `Retry-After`'a uymalı |
-| Servis "8000 portu meşgul" deyip duruyor | Port başka bir uygulamada. `netstat -ano | findstr :8000` ile bulun ya da başka port verin |
+| Servis "8001 portu meşgul" deyip duruyor | Port başka bir uygulamada. `netstat -ano | findstr :8001` ile bulun ya da başka port verin |
 | Türkçe karakterler bozuk | NSSM Environment sekmesine `PYTHONUTF8=1` ekleyin |
 
 ---
@@ -501,7 +501,7 @@ sorunlarını servis katmanının karmaşası olmadan görürsünüz.
 **Bağlanma adresi.** Servis `--host 0.0.0.0` verilmezse yalnızca `127.0.0.1`
 dinler ve başka makineden erişilemez. Ama dikkat: `0.0.0.0` dinleyen bir süreç
 varken `127.0.0.1`'e ikinci bir süreç bağlanabiliyor — iki servis aynı portta
-görünmeden çalışabilir. Kurulumdan sonra `netstat -ano | findstr :8000` ile
+görünmeden çalışabilir. Kurulumdan sonra `netstat -ano | findstr :8001` ile
 **tek** bir dinleyici olduğunu doğrulayın.
 
 **Kurulumdan sonra sunucuyu yeniden başlatıp deneyin.** Servisin kendiliğinden
