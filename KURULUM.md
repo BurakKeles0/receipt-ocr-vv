@@ -103,20 +103,88 @@ python -c "import PIL; print(PIL.__version__)"
 
 ---
 
-## 4. API anahtarı
+## 4. API anahtarı — `.env` dosyası
 
-`C:\Services\fis-okuma\.env` dosyası oluşturun (Not Defteri ile de olur):
+Servis anahtarı, kodun yanındaki **`.env`** dosyasından okuyor. Dosya
+`servis.py` ile **aynı klasörde** olmalı:
+`C:\Services\fis-okuma\.env`
+
+İçeriği tek satır:
 
 ```
 OPENAI_API_KEY=sk-...
 ```
 
-Bu dosya `.gitignore`'dadır, depoya girmez. İsterseniz katalog yolunu da
-buradan verebilirsiniz:
+> ### ⚠️ Windows tuzağı: `.env.txt`
+>
+> Not Defteri varsayılan olarak `.txt` ekler ve dosya `.env.txt` olur. Servis
+> `.env` arar, bulamaz ve anahtarsız başlar. Aşağıdaki adımlarda bunu önleyen
+> kısım **kalın** yazıldı.
+
+### Yöntem 1 — Not Defteri (önerilen)
+
+1. Başlat → **Not Defteri**
+2. Tek satır yazın: `OPENAI_API_KEY=sk-...`
+3. **Dosya → Farklı Kaydet**
+4. Konum: `C:\Services\fis-okuma`
+5. **Kayıt türü: `Tüm Dosyalar (*.*)`** ← bu seçilmezse `.env.txt` olur
+6. Dosya adı: `.env`
+7. Kodlama: `UTF-8`
+8. **Kaydet**
+
+### Yöntem 2 — Dosya Gezgini'nde yeniden adlandırma
+
+Not Defteri'nde "Tüm Dosyalar" seçeneği bulunamazsa:
+
+1. `C:\Services\fis-okuma` klasöründe boş bir yere sağ tık → **Yeni** →
+   **Metin Belgesi**
+2. Adını **`.env.`** yapın — **sondaki noktayla birlikte**. Windows sondaki
+   noktayı atar ve dosya `.env` olur. (Nokta konmazsa Windows "dosya adı
+   yazmalısınız" der.)
+3. Dosyayı Not Defteri ile açıp anahtar satırını yazın ve kaydedin
+
+### Dosyanın gerçekten `.env` olduğunu doğrulayın
+
+Dosya Gezgini → **Görünüm** → **Göster** → ☑ **Dosya adı uzantıları**.
+Dosya `.env` görünmeli, `.env.txt` değil.
+
+Komutla bakmak isterseniz (anahtarı ekrana basmaz):
+
+```powershell
+Get-ChildItem C:\Services\fis-okuma -Force -Filter ".env*" | Select-Object Name, Length
+```
+
+Yalnızca `.env` listelenmeli. `.env.txt` görünüyorsa uzantıyı silin.
+
+### Biçim konusunda esnek
+
+Ölçüldü — şunların hepsi çalışıyor, endişelenmeyin:
+
+| | |
+|---|---|
+| Not Defteri'nin eklediği **BOM** | sorun değil |
+| **CRLF** satır sonu | sorun değil |
+| `OPENAI_API_KEY="sk-..."` (tırnaklı) | tırnaklar atılıyor |
+| `OPENAI_API_KEY = sk-...` (boşluklu) | boşluklar atılıyor |
+| `#` ile başlayan yorum satırları, boş satırlar | atlanıyor |
+
+İsterseniz katalog yolunu da buradan verebilirsiniz:
 
 ```
 MASRAF_KATALOGU=C:\Services\fis-okuma\data\Masraf Listesi.xlsx
 ```
+
+`.env` `.gitignore`'dadır, depoya girmez.
+
+> ### Ortam değişkeni `.env`'i EZER
+>
+> `OPENAI_API_KEY` işletim sisteminde ya da NSSM'in **Environment** sekmesinde
+> tanımlıysa, `.env` içindeki değer **kullanılmaz**. İki yerde birden
+> tanımlamayın; birini seçin. Anahtarı değiştirdiğinizde eskisi hâlâ
+> kullanılıyorsa ilk bakılacak yer burasıdır.
+
+Doğrulama 5. adımda: servis anahtarsız başlarsa açık bir hata veriyor
+(`HATA: API anahtarı bulunamadı`).
 
 ---
 
