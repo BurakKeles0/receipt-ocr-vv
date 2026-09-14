@@ -37,6 +37,7 @@ Ardından ikinci tur (14 yeni fotoğraf, §5e) ve iki düzeltme: `98f32c5` Kapı
 bölme iptali, `47aa05e` kesim çizgisinin gerçek masaya taşınması. Ardından
 `83c522c`: kıymık süzgecinin sessiz kayıp açığı (§5f). En son uzun parça
 bölmesi (§5g): `bb25b6e` motor, `ff38434` bağlantı + istem, `2d5740d` arayüz.
+Son olarak istem düzeltmeleri (§5h): `653506e`.
 `c38cfbe`'ye kadar push edildi; sonrası **henüz push edilmedi**. `main`'e
 birleştirilmedi (§7).
 
@@ -775,6 +776,60 @@ hesabıyla değil `usage` alanıyla tahmin edilecek.
 
 ---
 
+## 5h. İstem düzeltmeleri
+
+§7'de bekleyen iş. §5e'de fiş fiş teşhis edilen hatalara karşılık dört düzeltme
+yazıldı ve **ölçülmeden dosyaya dokunulmadı**.
+
+| Düzeltme | Hangi hataya karşılık |
+|---|---|
+| DÖRT sütunlu KDV tablosu örnekle tarif edildi | ÇAĞRI: model KDV **hariç** sütunu (549,32) alıp %20'yi geriye hesaplıyordu |
+| Geriye hesaplama yasağı | eski "geri dön ve düzelt" kuralı, tutmayan toplamı çıkarmayla kapatmayı teşvik ediyordu |
+| Tekrar eden özdeş kalem | MACROCENTER: iki 239,95'ten biri atlanıyordu |
+| Birim fiyat satırı biçimleri, ürün adındaki "%1 40g", ARA TOPLAM | AXİS: birim fiyat satırları kalem sanılıyor, ürün adındaki ifade oran sanılıyordu |
+
+Dört sütunlu tablo maddesi sayı da veriyor: *"örnekte %1 satırının tutarı
+554,81'dir, 549,32 DEĞİLDİR."* Kuralı soyut bırakmak yerine modelin yaptığı
+hatayı doğrudan göstermek.
+
+### Ölçüm (6 fotoğraf, 12 çağrı, $0,38)
+
+A ve B **aynı oturumda**, aynı parçalarla, yalnızca sistem istemi farklı.
+
+| | A — mevcut istem | B — yeni istem |
+|---|---|---|
+| Kırılımı kodlanan belge | 9/15 | **11/15** |
+| Kodlanan kayıt | 18 | **22** |
+| Yanlış değerle kodlanan | 0 | **0** |
+| Süre | 10,2 sn/foto | 9,9 sn/foto |
+| Maliyet | $0,184 | $0,191 |
+
+**B, altı fotoğrafın hepsinde A'nın kodladığı belgelerin üst kümesini kodladı** —
+hiçbir fotoğrafta gerileme yok. İstem +332 token büyüdü ama önbellekten geldiği
+için fatura pratikte aynı.
+
+Asıl kanıt sayıda değil **hata imzasında**: ham cevaplarda 549,32 arandı,
+A'da **1 kez** geçti, B'de **hiç** geçmedi. Düzeltmenin hedeflediği hata tam
+olarak kayboldu.
+
+### Ölçülüp ALINMAYAN sürüm
+
+Birim fiyat kuralının keskin hâli ("kalem satırında oran yazar; oranı olmayan
+satırın tutarını alma") ayrı ölçüldü (4 çağrı, $0,14). Sızıntıyı azaltıyor ama
+bir fotoğrafta AXİS'i kodlanır durumdan çıkardı. Gürültü bandında bir iyileşme
+için gerileme riski alınmadı; dosyaya **ölçülen B** girdi, keskin sürüm değil.
+
+### Öğrenilen: AXİS'in sorunu istem değil
+
+Ham kalem listeleri açıldığında görüldü: AXİS'in soluk basılmış **PAROL 736,12**
+satırı ya hiç okunmuyor ya da **36,12** okunuyor (baştaki 7 kayboluyor). Dört
+koşunun üçünde kalem toplamı bu yüzden tutmuyor ve Kapı 1 belgeyi düşürüyor.
+Hiçbir istem kuralı okunamayan bir satırı okutamaz — bu bir çözünürlük/baskı
+kalitesi sorunu. §7'deki "birim fiyat satırı" maddesi kapandı, AXİS maddesi
+kapanmadı.
+
+---
+
 ## 6. Bilinen sınırlar
 
 **Çok fişli fotoğraf: yalnızca yan yana, arası boş dizilmiş fişler bölünüyor**
@@ -851,9 +906,10 @@ depoya girmiyor.
   çözülmesi gereken yön tespiti. Seçenekler: fişleri dik dizmek (kodsuz),
   satır ekseninde bölünen parçalar için düşük detaylı ucuz bir yön sorusu, ya
   da arayüzde elle döndürme.
-- **İstem:** dört sütunlu tablo düzeni; "aynı tutar iki kez geçebilir, atlama";
-  "3Adt X *360,00 birim fiyattır"; "toplam tutmuyorsa dilim uydurma" (şimdiki
-  "geri dön ve düzelt" kuralı geriye hesaplamayı teşvik ediyor). Ölçüm ister.
+- ~~**İstem:** dört sütunlu tablo, tekrar eden kalem, birim fiyat satırı,
+  geriye hesaplama yasağı~~ — **yapıldı (§5h)**, 9/15 → 11/15. Geriye kalan:
+  AXİS'in soluk **PAROL 736,12** satırı hâlâ okunamıyor (36,12 okunuyor); bu
+  istemle değil görüntü kalitesiyle ilgili, ayrı bir iş.
 - **Parça kutularını boşluğun ortasında buluşturmak.** Bugün kutular blok
   kenarında bitiyor, ortayı yalnızca üst sınır olarak kullanıyor; aradaki şerit
   hiçbir parçada değil (§5f). Buluşturmak kaybı tümden kapatırdı ve parça
@@ -928,6 +984,11 @@ depoya girmiyor.
 - **Kısmi sonuca güvenilmiyor.** Bir bölmenin bir parçası tutarsızsa kardeşleri
   de geriye hesaplamayla üretilmiş olabilir: gözlenen beş kısmi bölmenin beşinde
   kodlu kardeş yanlıştı.
+- **Tek koşuluk A/B'nin gürültü bandı var.** 15 belgelik örneklemde aynı
+  yapılandırma iki farklı oturumda 9 ve 11 belge kodladı. Sonuç bu yüzden
+  toplam sayıya değil iki şeye dayandırıldı: fotoğraf fotoğraf **sıra koruma**
+  (B hiçbir fotoğrafta A'dan kötü değil) ve ham cevaplarda **hata imzası**
+  arama (549,32 A'da 1, B'de 0). Toplam sayı tek başına kanıt değil.
 - **Maliyet tahmini ölçümle doğrulanır.** Uzun parça bölmesinin görsel token
   artışını karo hesabıyla +%8 tahmin etmiştim; gerçek fatura +%41 çıktı. Karo
   sayımı OpenAI'nin gerçek ölçümünü tutturmuyor, `usage` alanı tutturuyor.
