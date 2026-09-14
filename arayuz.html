@@ -414,6 +414,15 @@ function fisYaz(fis, gorunum, sayac, parcalar = [], gruplar = [], sakla = true) 
     kodSatiri.className = "fis-kod";
     kodSatiri.textContent = `${kod} — ${f.expenseDescription}`;
 
+    // Fişin kendi özeti (no + ne gideri). Model dolduramazsa satır hiç
+    // çizilmiyor: boş bir alan göstermek "veri gelmemiş" izlenimi verirdi.
+    if (f.receiptDescription) {
+      const ozetSatiri = document.createElement("div");
+      ozetSatiri.className = "fis-alan";
+      ozetSatiri.textContent = f.receiptDescription;
+      kutu.append(ozetSatiri);
+    }
+
     const alanlar = document.createElement("div");
     alanlar.className = "fis-alan";
     alanlar.textContent = `tarih: ${f.date ?? "-"}   toplam: ${f.totalAmount ?? "-"}   `

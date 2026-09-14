@@ -196,6 +196,11 @@ MASRAF_CIKTI_ALANLARI = [
     #("supplier",           "saglayici"),
     ("expenseCode",        "kod"),
     ("expenseDescription", "aciklama"),
+    # Fişin kendi özeti: numarası (okunabildiyse) + ne gideri olduğu.
+    # expenseDescription ile karıştırmayın: o, masraf KODUNUN açıklaması
+    # ya da kod atanamama sebebidir. Bu alan BELGEYİ anlatır.
+    # Model dolduramazsa null gelir, kaydın geri kalanı etkilenmez.
+    ("receiptDescription", "fis_aciklamasi"),
     ("date",               "tarih"),
     ("totalAmount",        "toplam"),
     #("vatAmount",          "kdv"),

@@ -168,6 +168,7 @@ okunamaz hale getiriyor.
       "part": 1,
       "expenseCode": "P.001.0011.01",
       "expenseDescription": "Yemek/İçme suyu/içeçek kdv %1",
+      "receiptDescription": "Fiş no 0013 · market alışverişi, gıda ve temizlik",
       "date": "2024-02-01",
       "totalAmount": 157.17,
       "vatRate": 1,
@@ -178,6 +179,7 @@ okunamaz hale getiriyor.
       "part": 2,
       "expenseCode": "P.005.0001.20",
       "expenseDescription": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama %20",
+      "receiptDescription": "Fiş no 0013 · market alışverişi, gıda ve temizlik",
       "date": "2024-02-01",
       "totalAmount": 270.25,
       "vatRate": 20,
@@ -204,6 +206,12 @@ benzersiz değil, aynı belgeden gelen kayıtlar aynı numarayı taşır.
   `"Uyarı"` olan bir yer tutucu kayıt konuyor, sebebi `expenseDescription`'da
   ve üst düzey `warnings`'te yazıyor. Kayıt sayısı belge sayısını tutmaya
   devam eder.
+- **`receiptDescription` fişin kendisini anlatır**, `expenseDescription` ise
+  masraf KODUNU (ya da kod atanamama sebebini). İçinde belgenin numarası
+  (okunabildiyse) ve ne gideri olduğu yazar: *"Fiş no 0013 · market alışverişi,
+  gıda ve temizlik"*. İkisi de modelden gelir; **okunamazsa alan `null` olur ve
+  kaydın geri kalanı etkilenmez** — kod, tutar ve oran kendi yollarından gelir.
+  Belge geneline aittir, bölünmüş belgenin her parçasında tekrar eder.
 - `hasWarning` sadece bayrak; **sebep her zaman `expenseDescription`'da** yazar.
 - Kod atanamayınca `expenseCode` null değil `"Uyarı"` döner — karşı taraf boş
   alana bakıp "veri gelmemiş" sanmasın diye.
@@ -241,9 +249,12 @@ Alan **eklemek** için satır ekleyin, **çıkarmak** için başına `#` koyun,
 **sıralamak** için satırı taşıyın, **adlandırmak** için soldakini değiştirin.
 
 Kullanılabilir iç adlar: `sira`, `parca`, `parca_sayisi`, `saglayici`, `kod`,
-`aciklama`, `tarih`, `toplam`, `kdv`, `oran`, `beklenen_kdv`, `kategori`,
-`tip`, `guven`, `kdv_turetildi`, `uyari_var`, `uyarilar`, `belge_toplam`,
-`belge_kdv`.
+`aciklama`, `fis_no`, `fis_aciklamasi`, `tarih`, `toplam`, `kdv`, `oran`,
+`beklenen_kdv`, `kategori`, `tip`, `guven`, `kdv_turetildi`, `uyari_var`,
+`uyarilar`, `belge_toplam`, `belge_kdv`.
+
+`fis_no` belgenin numarasını tek başına verir (`fis_aciklamasi` onu zaten metnin
+içinde taşır); ayrı bir sütun isteniyorsa satırı eklemek yeterli.
 
 > **`belge_toplam` ve `belge_kdv`'ye dikkat:** bunlar belge geneline aittir ve
 > bölünmüş bir belgenin HER parçasında tekrar eder. Çıktıya koyup toplarsanız
@@ -553,7 +564,7 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **300 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+gitmez. Şu an **318 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
 katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
 biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
 **çok fişli fotoğrafı bölme** (23 gerçek fotoğrafın profilleriyle — fotoğrafsız

@@ -23,10 +23,32 @@ GORUNUM_ALANLARI = [
     ("index", "sira"), ("part", "parca"), ("partCount", "parca_sayisi"),
     ("supplier", "saglayici"),
     ("expenseCode", "kod"), ("expenseDescription", "aciklama"),
+    ("receiptDescription", "fis_aciklamasi"),
     ("date", "tarih"), ("totalAmount", "toplam"), ("vatAmount", "kdv"),
     ("vatRate", "oran"), ("category", "kategori"), ("confidence", "guven"),
     ("warnings", "uyarilar"),
 ]
+
+
+def _fis_aciklamasi(fis):
+    """Fişin insan okur özeti: "Fiş no 0013 · market alışverişi, gıda".
+
+    İki parçadan kuruluyor: belgenin kendi numarası (okunabildiyse) ve modelin
+    tek cümlelik gider özeti. İKİSİ DE modelden geliyor, yani ikisi de
+    eksik/bozuk/yanlış tipte gelebilir — bu fonksiyon hiçbir durumda
+    patlamıyor, en kötü ihtimalle None döner. Alanın boş kalması kaydın geri
+    kalanını etkilemez: kod, tutar ve oran kendi yollarından geliyor.
+    """
+    parcalar = []
+    no = fis.get("fis_no")
+    if isinstance(no, (str, int, float)) and not isinstance(no, bool):
+        no = str(no).strip()
+        if no and no.lower() not in ("none", "null", "-"):
+            parcalar.append(f"Fiş no {no[:40]}")
+    ozet = fis.get("gider_ozeti")
+    if isinstance(ozet, str) and ozet.strip():
+        parcalar.append(ozet.strip()[:160])
+    return " · ".join(parcalar) or None
 
 
 def _aciklama_uret(sebep, oran=None, beklenen=None, gelen=None):
@@ -545,6 +567,10 @@ def fis_havuzu(fis, kat=None, tip=None, fallback=True):
         "belge_kdv": fis.get("_belge_kdv", fis.get("kdv_tutari")),
         "kdv_turetildi": fis.get("_kdv_turetildi", False),
         "saglayici": fis.get("saglayici"),
+        # Fişin kendi kimliği ve ne gideri olduğu. Belge düzeyindedir,
+        # bölünmüş belgenin HER parçasında tekrar eder (bkz. belge_toplam).
+        "fis_no": fis.get("fis_no"),
+        "fis_aciklamasi": _fis_aciklamasi(fis),
         # Kod atanamadığında null değil açık bir uyarı işareti dönüyoruz ki
         # karşı taraf boş alana bakıp "veri gelmemiş" sanmasın.
         "kod": satir.kod if satir else ayarlar.KOD_YOK_ISARETI,

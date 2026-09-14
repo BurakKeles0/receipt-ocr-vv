@@ -57,6 +57,12 @@ ALAN KURALLARI (her belge için ayrı ayrı uygulanır)
   2026-02-19).
 - kategori: verilen listeden EN UYGUN olanı seç. Hiçbiri uymuyorsa
   "diger_giderler" seç. Kategoriyi işletmenin ne sattığına göre belirle.
+- fis_no: belgenin KENDİ numarası ("FİŞ NO", "BELGE NO", "Fatura/İrsaliye Seri
+  Sıra No"). Okunamıyorsa null bırak, UYDURMA.
+- gider_ozeti: bu belgenin NE GİDERİ olduğunu söyleyen, en fazla 8 kelimelik
+  bir ifade. Örnek: "market alışverişi, gıda ve temizlik", "eczane, ilaç",
+  "restoran hesabı", "otopark ücreti". İşletme adını tekrar etme; okuyamadıysan
+  null bırak.
 
 KDV KIRILIMI — her belgede zorunlu (kdv_kirilimi)
 Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
@@ -141,6 +147,8 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
   "fisler": [
     {
       "saglayici": "ÖRNEK LOKANTA LTD ŞTİ",
+      "fis_no": "0042",
+      "gider_ozeti": "restoran hesabı, öğle yemeği",
       "tarih": "2026-02-19",
       "toplam_tutar": 245.50,
       "kdv_tutari": 22.32,
@@ -156,6 +164,8 @@ Sadece geçerli JSON döndür. Açıklama cümlesi, markdown veya ``` işareti e
     },
     {
       "saglayici": "ÖRNEK MARKET A.Ş.",
+      "fis_no": "0013",
+      "gider_ozeti": "market alışverişi, gıda ve temizlik",
       "tarih": "2026-02-20",
       "toplam_tutar": 427.42,
       "kdv_tutari": 46.60,

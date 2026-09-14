@@ -163,6 +163,20 @@
               ],
               "additionalProperties": false
             }
+          },
+          "fis_no": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Belgenin kendi numarası; okunamıyorsa null"
+          },
+          "gider_ozeti": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bu belge ne gideri? En fazla 8 kelime"
           }
         },
         "required": [
@@ -175,7 +189,9 @@
           "kategori",
           "kirilim_kaynagi",
           "kdv_kirilimi",
-          "kalemler"
+          "kalemler",
+          "fis_no",
+          "gider_ozeti"
         ],
         "additionalProperties": false
       }

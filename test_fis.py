@@ -224,8 +224,9 @@ def test_cikti_bicimi():
     # Ekran görünümü sabit 12 alanı taşımalı (config ne olursa olsun).
     # "position" burada YOK: konum artık modelden istenmiyor (çıkış tokeni).
     beklenen = ["index", "part", "partCount", "supplier",
-                "expenseCode", "expenseDescription", "date", "totalAmount",
-                "vatAmount", "vatRate", "category", "confidence", "warnings"]
+                "expenseCode", "expenseDescription", "receiptDescription",
+                "date", "totalAmount", "vatAmount", "vatRate", "category",
+                "confidence", "warnings"]
 
     # Yeniden adlandırma + sıra değiştirme + alan çıkarma
     ozel = [("fisTarihi", "tarih"), ("tutar", "toplam"), ("kod", "kod")]
@@ -1134,6 +1135,59 @@ def _kayitlar(fis, tip=None):
     return masraf.hepsini_isle({"fis_sayisi": 1, "fisler": [dict(fis)]}, tip)
 
 
+def test_fis_aciklamasi():
+    baslik("4b) Fişin kendi özeti (receiptDescription)")
+
+    # Alan MODELDEN geliyor, yani eksik/bozuk/yanlış tipte gelebilir. Asıl
+    # iddia: doldurulamazsa kayıt yine de üretiliyor, kod ve tutar etkilenmiyor.
+    kontrol("no + özet birleşiyor",
+            masraf._fis_aciklamasi({"fis_no": "0013", "gider_ozeti": "market alışverişi"})
+            == "Fiş no 0013 · market alışverişi")
+    kontrol("yalnızca no varsa yalnızca no yazılıyor",
+            masraf._fis_aciklamasi({"fis_no": 13}) == "Fiş no 13")
+    kontrol("yalnızca özet varsa yalnızca özet yazılıyor",
+            masraf._fis_aciklamasi({"gider_ozeti": "eczane, ilaç"}) == "eczane, ilaç")
+    kontrol("ikisi de yoksa None (boş metin değil)",
+            masraf._fis_aciklamasi({}) is None)
+    # Modelin döndürebileceği bozuk değerler tek tek: hiçbiri istisna atmamalı.
+    for bozuk in ({"fis_no": None, "gider_ozeti": None}, {"fis_no": "  ", "gider_ozeti": " "},
+                  {"fis_no": True, "gider_ozeti": 123}, {"fis_no": ["a"], "gider_ozeti": {"x": 1}},
+                  {"fis_no": "null", "gider_ozeti": ""}):
+        try:
+            sonuc = masraf._fis_aciklamasi(bozuk)
+        except Exception as hata:
+            kontrol(f"bozuk değer çökertmiyor: {bozuk}", False, hata)
+        else:
+            kontrol(f"bozuk değerden None döndü: {list(bozuk.values())}", sonuc is None, sonuc)
+    uzun = masraf._fis_aciklamasi({"fis_no": "x" * 99, "gider_ozeti": "y" * 500})
+    kontrol("çok uzun değerler kırpılıyor", len(uzun) < 220, len(uzun))
+
+    # Uçtan uca: alan çıktıda ve kayıt sağlam.
+    dolu = _kayitlar({**MIGROS, "fis_no": "0013",
+                      "gider_ozeti": "market alışverişi, gıda ve temizlik"})
+    g = dolu["_gorunum"]
+    kontrol("alan çıktıya giriyor",
+            g[0]["receiptDescription"] == "Fiş no 0013 · market alışverişi, gıda ve temizlik",
+            g[0]["receiptDescription"])
+    kontrol("bölünmüş belgenin HER parçasında aynı özet var",
+            len(g) > 1 and len({k["receiptDescription"] for k in g}) == 1,
+            [k["receiptDescription"] for k in g])
+
+    # ASIL İDDİA: alan hiç gelmezse uygulama çökmüyor ve kayıt eksilmiyor.
+    bos = _kayitlar(MIGROS)                       # fis_no / gider_ozeti YOK
+    kontrol("alan yokken kayıt sayısı değişmiyor",
+            len(bos["_gorunum"]) == len(g), (len(bos["_gorunum"]), len(g)))
+    kontrol("alan yokken null geliyor, kod yine atanıyor",
+            bos["_gorunum"][0]["receiptDescription"] is None
+            and bos["_gorunum"][0]["expenseCode"] == g[0]["expenseCode"],
+            (bos["_gorunum"][0]["receiptDescription"], bos["_gorunum"][0]["expenseCode"]))
+    # Bozuk belge yer tutucusu da bu alanı taşımalı (cikti_olustur patlamasın).
+    bozuk_cevap = masraf.hepsini_isle({"fis_sayisi": 1, "fisler": [None]})
+    kontrol("bozuk belge yer tutucusunda da alan var (çıktı üretimi patlamıyor)",
+            "receiptDescription" in bozuk_cevap["_gorunum"][0],
+            list(bozuk_cevap["_gorunum"][0]))
+
+
 def test_karma_bolme():
     baslik("5) Karma KDV'li belgeyi oranlara bölme")
 
@@ -1586,6 +1640,13 @@ def test_istemler():
             "%1 40g" in sistem)
     kontrol("istemde ARA TOPLAM'ın kalem olmadığı yazıyor",
             "ARA TOPLAM" in sistem)
+    kontrol("istem fiş numarasını istiyor (okunamıyorsa null)",
+            "fis_no" in sistem and "UYDURMA" in sistem)
+    kontrol("istem gider özetini istiyor (en fazla 8 kelime)",
+            "gider_ozeti" in sistem and "8 kelime" in sistem)
+    kontrol("iki alan da HER İKİ örnek JSON'da gösteriliyor",
+            sistem.count('"fis_no"') >= 2 and sistem.count('"gider_ozeti"') >= 2,
+            (sistem.count('"fis_no"'), sistem.count('"gider_ozeti"')))
     kontrol("tutarlılık kontrolü kuralı var", "TUTARLILIK" in sistem)
     kontrol("çıktı fis_sayisi/fisler yapısında", '"fis_sayisi"' in sistem and '"fisler"' in sistem)
     eksik = [k for k in ayarlar.KATEGORI_GRUPLARI if f"- {k}:" not in kullanici]
@@ -1654,7 +1715,8 @@ def main():
         return
 
     for test in (test_metin, test_katalog, test_masraf, test_cikti_bicimi,
-                 test_karma_bolme, test_dayaniklilik, test_istek, test_exif,
+                 test_fis_aciklamasi, test_karma_bolme, test_dayaniklilik,
+                 test_istek, test_exif,
                  test_kirpma, test_bolme, test_arayuz, test_erisim, test_istemler):
         try:
             test()
