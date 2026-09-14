@@ -1,8 +1,11 @@
 # Windows Server Kurulum Kılavuzu
 
-Fiş okuma servisini bir sunucuya kurmak için. Servis katmanı **arayüzlerden**
-kurulur; PowerShell yalnızca dosya kopyalama ve paket kurma için kullanılır ve
-**hiçbir mevcut servise dokunmaz**.
+Fiş okuma servisini bir sunucuya kurmak için. Kurulan şey **`servis.py`**:
+arayüzsüz, JSON giren JSON çıkan bir HTTP servisi. HTML, tarayıcı ve web
+arayüzü **sunucuya hiç gitmez**.
+
+Servis katmanı **arayüzlerden** kurulur; PowerShell yalnızca dosya kopyalama ve
+paket kurma için kullanılır ve **hiçbir mevcut servise dokunmaz**.
 
 > Çağıran sisteme verilecek sözleşme ayrı bir belgede: **[SERVIS.md](SERVIS.md)**
 
@@ -62,8 +65,7 @@ Kodu bu klasöre kopyalayın (git clone ya da zip açma — ikisi de olur). Klas
 
 ```
 C:\Services\fis-okuma\
-├── arayuz.py          ← servis bunu çalıştırıyor
-├── arayuz.html
+├── servis.py          ← servis bunu çalıştırıyor
 ├── fis_oku.py
 ├── gpt_gorsel.py
 ├── masraf.py  ayarlar.py  katalog.py  metin.py
@@ -72,6 +74,10 @@ C:\Services\fis-okuma\
 └── data\
     └── Masraf Listesi.xlsx     ← masraf kataloğu
 ```
+
+`arayuz.py` ve `arayuz.html` **sunucuya kopyalanmaz**: onlar tarayıcıda elle
+deneme aracıdır, üretimde işleri yoktur. Kopyalanırlarsa da çalışmazlar —
+servis onları hiç açmıyor.
 
 ---
 
@@ -122,7 +128,7 @@ en çok işe yarayan adım buydu.)
 
 ```powershell
 cd C:\Services\fis-okuma
-python arayuz.py --servis --ag --port 8000
+python servis.py --host 0.0.0.0 --port 8000
 ```
 
 Başka bir pencerede:
@@ -154,10 +160,10 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/fis" -Method Post -TimeoutSec 60 `
 `receiptCount` ve `receipts` dolu geliyorsa boru hattı çalışıyor demektir.
 Pencereyi **Ctrl+C** ile kapatın.
 
-> `--servis` bayrağı önemli: tarayıcı açmaz (servisin masaüstü yoktur) ve port
-> meşgulse **başka porta kaymaz**. Kaysaydı çağıran sistem 8000'e
-> yapılandırılmışken servis sessizce 8001'e geçer, entegrasyon kırılır ve kimse
-> fark etmezdi.
+> `--host 0.0.0.0` olmadan servis yalnızca `127.0.0.1` dinler ve başka
+> makineden erişilemez. Port meşgulse servis **başka porta kaymaz**, açık bir
+> hatayla durur: kaysaydı çağıran sistem 8000'e yapılandırılmışken servis
+> sessizce 8001'e geçer, entegrasyon kırılır ve kimse fark etmezdi.
 
 ---
 
@@ -191,7 +197,7 @@ Açılan pencerede:
 |---|---|
 | Path | `C:\Users\...\python.exe` — hangi python olduğunu `where python` ile bulun |
 | Startup directory | `C:\Services\fis-okuma` |
-| Arguments | `arayuz.py --servis --ag --port 8000` |
+| Arguments | `servis.py --host 0.0.0.0 --port 8000` |
 
 **Details sekmesi**
 
@@ -226,7 +232,7 @@ Tamamen arayüzden, ek program gerektirmez. Başlat → **Görev Zamanlayıcı**
   çalıştır"; ☑ "En yüksek ayrıcalıklarla çalıştır"
 - **Tetikleyiciler** → Yeni → "Başlangıçta"
 - **Eylemler** → Yeni → Program: `python.exe`'nin tam yolu; Bağımsız
-  değişkenler: `arayuz.py --servis --ag --port 8000`; Başlangıç yeri:
+  değişkenler: `servis.py --host 0.0.0.0 --port 8000`; Başlangıç yeri:
   `C:\Services\fis-okuma`
 - **Ayarlar:** ☑ "Görev başarısız olursa yeniden başlat" (her 1 dakikada, 3 kez)
 
@@ -292,7 +298,7 @@ Kontrol listesi:
 |---|---|
 | Servis başlıyor, hemen duruyor | `log\hata.log`. En sık sebep: `.env` yok ya da `OPENAI_API_KEY` boş |
 | `/saglik` 503, `catalogRows` yok | `data\Masraf Listesi.xlsx` yolu yanlış ya da dosya okunamıyor |
-| Başka makineden erişilemiyor | Güvenlik duvarı kuralının **Kapsam** sekmesindeki IP listesi; ayrıca servisin `--ag` ile çalıştığından emin olun (`--ag` olmadan yalnızca `127.0.0.1` dinler) |
+| Başka makineden erişilemiyor | Güvenlik duvarı kuralının **Kapsam** sekmesindeki IP listesi; ayrıca servisin `--host 0.0.0.0` ile çalıştığından emin olun (verilmezse yalnızca `127.0.0.1` dinler) |
 | İstekler 502 `MODEL_HATASI` | `api.openai.com:443` çıkış izni yok, anahtar geçersiz ya da kota bitmiş |
 | İstekler 503 `MESGUL` | Aynı anda 8'den fazla istek geliyor; çağıran taraf `Retry-After`'a uymalı |
 | Servis "8000 portu meşgul" deyip duruyor | Port başka bir uygulamada. `netstat -ano | findstr :8000` ile bulun ya da başka port verin |
@@ -343,9 +349,9 @@ sorunsuz kaydolur; hata ancak ilk gerçek istekte görülür. Bölüm 5'teki ell
 **Servis sarmalayıcısından önce elle çalıştırın.** Kod/katalog/bağımlılık
 sorunlarını servis katmanının karmaşası olmadan görürsünüz.
 
-**Bağlanma adresi.** Servis `--ag` olmadan yalnızca `127.0.0.1` dinler ve başka
-makineden erişilemez. Ama dikkat: `0.0.0.0` dinleyen bir süreç varken
-`127.0.0.1`'e ikinci bir süreç bağlanabiliyor — iki servis aynı portta
+**Bağlanma adresi.** Servis `--host 0.0.0.0` verilmezse yalnızca `127.0.0.1`
+dinler ve başka makineden erişilemez. Ama dikkat: `0.0.0.0` dinleyen bir süreç
+varken `127.0.0.1`'e ikinci bir süreç bağlanabiliyor — iki servis aynı portta
 görünmeden çalışabilir. Kurulumdan sonra `netstat -ano | findstr :8000` ile
 **tek** bir dinleyici olduğunu doğrulayın.
 

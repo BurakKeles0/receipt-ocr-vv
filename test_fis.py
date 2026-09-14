@@ -982,100 +982,6 @@ def test_arayuz():
                 len(veri.get("gruplar") or []) == len(parca),
                 (len(veri.get("gruplar") or []), len(parca)))
 
-        # --- SERVİS UCU (POST /fis) — sözleşmesi SERVIS.md'de -------------
-        def servis(govde, yol="/fis"):
-            """(HTTP kodu, cevap, başlıklar) döner; hata kodunda da patlamaz."""
-            istek_ = urllib.request.Request(
-                kok + yol, data=json.dumps(govde).encode(),
-                headers={"Content-Type": "application/json"})
-            try:
-                with urllib.request.urlopen(istek_, timeout=20) as c:
-                    return c.status, json.loads(c.read()), dict(c.headers)
-            except urllib.error.HTTPError as h:
-                return h.code, json.loads(h.read() or b"{}"), dict(h.headers)
-
-        jpeg = base64.b64encode(b"\xff\xd8\xff" + b"x" * 40).decode()
-
-        # Hatalar GERÇEK durum kodu döndürmeli: çağıran sistem yeniden deneme
-        # kararını koda göre veriyor (arayüz ucu hataları 200 ile döndürüyor,
-        # servis ucunun farkı tam olarak bu).
-        for ad, govde, bek_kod, bek_hata in (
-                ("image yok", {"expenseType": "p"}, 400, "IMAGE_YOK"),
-                ("image boşluk", {"image": "  ", "expenseType": "p"}, 400, "IMAGE_YOK"),
-                ("expenseType yok", {"image": jpeg}, 400, "EXPENSETYPE_GECERSIZ"),
-                ("expenseType geçersiz", {"image": jpeg, "expenseType": "z"},
-                 400, "EXPENSETYPE_GECERSIZ"),
-                ("base64 bozuk", {"image": "!!!", "expenseType": "p"}, 400, "IMAGE_BOZUK"),
-                ("görsel değil", {"image": base64.b64encode(b"duz metin" * 4).decode(),
-                                  "expenseType": "p"}, 415, "IMAGE_TANINMADI"),
-                # BMP'yi TANIYORUZ ama OpenAI kabul etmiyor. Tanımasaydık
-                # biçim kontrolünden geçip 502 MODEL_HATASI'na dönerdi ve
-                # çağıran onu "tekrar denenebilir" sanıp boşuna yeniden denerdi.
-                ("BMP", {"image": base64.b64encode(b"BM" + b"x" * 60).decode(),
-                         "expenseType": "p"}, 415, "IMAGE_TANINMADI"),
-                ("HEIC", {"image": base64.b64encode(
-                    b"\x00\x00\x00\x18ftypheic" + b"x" * 40).decode(),
-                    "expenseType": "y"}, 415, "IMAGE_TANINMADI")):
-            kod_, cevap_, _ = servis(govde)
-            kontrol(f"servis hatası doğru: {ad}",
-                    kod_ == bek_kod and (cevap_.get("error") or {}).get("code") == bek_hata,
-                    (kod_, cevap_))
-        kod_, cevap_, _ = servis({"image": base64.b64encode(
-            b"\x00\x00\x00\x18ftypheic" + b"x" * 40).decode(), "expenseType": "y"})
-        kontrol("HEIC mesajı ne yapılacağını söylüyor",
-                "JPEG" in (cevap_.get("error") or {}).get("message", ""), cevap_)
-        kod_, cevap_, _ = servis({"image": base64.b64encode(b"BM" + b"x" * 60).decode(),
-                                  "expenseType": "p"})
-        kontrol("BMP mesajı biçimi adıyla söylüyor",
-                "BMP" in (cevap_.get("error") or {}).get("message", ""), cevap_)
-
-        kontrol("expenseType yazımları kabul ediliyor (p/P/personel/y/Y/yonetici)",
-                all(servis({"image": jpeg, "expenseType": t})[1].get("error", {})
-                    .get("code") != "EXPENSETYPE_GECERSIZ"
-                    for t in ("p", "P", "personel", "y", "Y", "yonetici", "YÖNETİCİ")))
-
-        # Başarılı çağrı: cevapta YALNIZCA muhasebe alanları olmalı. Arayüze
-        # özel paketler (görünüm, küçük resimler) çağıran sisteme gitmemeli —
-        # küçük resimler megabaytlara çıkıyor.
-        gercek_jpeg = base64.b64encode(_bayt(_metinli_gorsel(
-            420, 560, (60, 60, 360, 500)))).decode()
-        kod_, cevap_, _ = servis({"image": gercek_jpeg, "expenseType": "p"})
-        kontrol("geçerli istek 200 döndü", kod_ == 200, (kod_, cevap_))
-        kontrol("cevap yalnızca muhasebe alanlarını taşıyor",
-                set(cevap_) == set(ayarlar.UST_DUZEY_ADLARI.values()), sorted(cevap_))
-        for sizinti in ("gorunum", "ozet", "parcalar", "gruplar", "kullanim", "model"):
-            kontrol(f"arayüz alanı servis cevabına sızmıyor: {sizinti}",
-                    sizinti not in cevap_)
-        kontrol("data: önekli base64 de kabul ediliyor",
-                servis({"image": "data:image/jpeg;base64," + gercek_jpeg,
-                        "expenseType": "y"})[0] == 200)
-
-        # Eşzamanlılık sınırı: kuyrukta bekletmeden 503 + Retry-After.
-        for _ in range(arayuz.SERVIS_ESZAMANLI):
-            arayuz._servis_kapisi.acquire()
-        try:
-            kod_, cevap_, basliklar = servis({"image": jpeg, "expenseType": "p"})
-            kontrol("sınır dolunca 503 MESGUL dönüyor",
-                    kod_ == 503 and (cevap_.get("error") or {}).get("code") == "MESGUL",
-                    (kod_, cevap_))
-            kontrol("503 yanıtında Retry-After başlığı var",
-                    basliklar.get("Retry-After") == str(arayuz.SERVIS_BEKLE),
-                    basliklar.get("Retry-After"))
-        finally:
-            for _ in range(arayuz.SERVIS_ESZAMANLI):
-                arayuz._servis_kapisi.release()
-        kontrol("sınır boşalınca istek yine kabul ediliyor (kapı sızdırmıyor)",
-                servis({"image": "!!!", "expenseType": "p"})[0] == 400)
-
-        # Sağlık ucu ücretsiz: OpenAI'a istek gitmemeli.
-        once = len(cagrilar)
-        with urllib.request.urlopen(kok + "/saglik", timeout=10) as c:
-            saglik = json.loads(c.read())
-        kontrol("sağlık ucu ok döndü ve katalog satırlarını sayıyor",
-                saglik.get("status") == "ok" and saglik.get("catalogRows", 0) > 0, saglik)
-        kontrol("sağlık ucu API'ye istek atmıyor", len(cagrilar) == once,
-                (once, len(cagrilar)))
-
         # /api/istem dosyadaki metni veriyor mu?
         with urllib.request.urlopen(kok + "/api/istem", timeout=10) as c:
             istem = json.loads(c.read())
@@ -1130,6 +1036,130 @@ def test_arayuz():
             sunucu.server_close()
 
 
+def test_servis():
+    baslik("9b) Servis ucu (servis.py — arayüzsüz)")
+    import servis
+    asil = gpt_gorsel.istek_gonder
+    sunucu = None
+    try:
+        servis.API_ANAHTARI = "sk-test"
+        gpt_gorsel.istek_gonder, cagrilar = sahte_saglayici()
+
+        sunucu = ThreadingHTTPServer(("127.0.0.1", 0), servis.Sunucu)
+        threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+        kok = f"http://127.0.0.1:{sunucu.server_address[1]}"
+
+        def iste(govde, yol="/fis"):
+            """(HTTP kodu, cevap, başlıklar); hata kodunda da patlamaz."""
+            istek_ = urllib.request.Request(
+                kok + yol, data=json.dumps(govde).encode(),
+                headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(istek_, timeout=20) as c:
+                    return c.status, json.loads(c.read()), dict(c.headers)
+            except urllib.error.HTTPError as h:
+                return h.code, json.loads(h.read() or b"{}"), dict(h.headers)
+
+        jpeg = base64.b64encode(b"\xff\xd8\xff" + b"x" * 40).decode()
+
+        # Hatalar GERÇEK durum kodu döndürmeli: çağıran sistem yeniden deneme
+        # kararını koda göre veriyor (4xx düzeltilmeden gönderilmemeli).
+        for ad, govde, bek_kod, bek_hata in (
+                ("image yok", {"expenseType": "p"}, 400, "IMAGE_YOK"),
+                ("image boşluk", {"image": "  ", "expenseType": "p"}, 400, "IMAGE_YOK"),
+                ("expenseType yok", {"image": jpeg}, 400, "EXPENSETYPE_GECERSIZ"),
+                ("expenseType geçersiz", {"image": jpeg, "expenseType": "z"},
+                 400, "EXPENSETYPE_GECERSIZ"),
+                ("base64 bozuk", {"image": "!!!", "expenseType": "p"}, 400, "IMAGE_BOZUK"),
+                ("görsel değil", {"image": base64.b64encode(b"duz metin" * 4).decode(),
+                                  "expenseType": "p"}, 415, "IMAGE_TANINMADI"),
+                # BMP'yi TANIYORUZ ama OpenAI kabul etmiyor. Tanımasaydık biçim
+                # kontrolünden geçip 502 MODEL_HATASI'na dönerdi ve çağıran onu
+                # "tekrar denenebilir" sanıp boşuna yeniden denerdi.
+                ("BMP", {"image": base64.b64encode(b"BM" + b"x" * 60).decode(),
+                         "expenseType": "p"}, 415, "IMAGE_TANINMADI"),
+                ("HEIC", {"image": base64.b64encode(
+                    b"\x00\x00\x00\x18ftypheic" + b"x" * 40).decode(),
+                    "expenseType": "y"}, 415, "IMAGE_TANINMADI")):
+            kod_, cevap_, _ = iste(govde)
+            kontrol(f"servis hatası doğru: {ad}",
+                    kod_ == bek_kod and (cevap_.get("error") or {}).get("code") == bek_hata,
+                    (kod_, cevap_))
+
+        for bicim, imza in (("HEIC", b"\x00\x00\x00\x18ftypheic" + b"x" * 40),
+                            ("BMP", b"BM" + b"x" * 60)):
+            _, cevap_, _ = iste({"image": base64.b64encode(imza).decode(),
+                                 "expenseType": "p"})
+            kontrol(f"{bicim} mesajı biçimi adıyla söylüyor ve ne yapılacağını yazıyor",
+                    bicim in (cevap_.get("error") or {}).get("message", "")
+                    and "JPEG" in (cevap_.get("error") or {}).get("message", ""), cevap_)
+
+        kontrol("expenseType yazımları kabul ediliyor (p/P/personel/y/Y/yonetici/YÖNETİCİ)",
+                all(servis.masraf_tipi(t) in ("P", "Y")
+                    for t in ("p", "P", "personel", "y", "Y", "yonetici", "YÖNETİCİ")))
+        kontrol("tanınmayan expenseType None", servis.masraf_tipi("z") is None)
+
+        # Başarılı çağrı: cevapta YALNIZCA muhasebe alanları olmalı.
+        gercek = base64.b64encode(_bayt(_metinli_gorsel(420, 560, (60, 60, 360, 500)))).decode()
+        kod_, cevap_, _ = iste({"image": gercek, "expenseType": "p"})
+        kontrol("geçerli istek 200 döndü", kod_ == 200, (kod_, cevap_))
+        kontrol("cevap yalnızca muhasebe alanlarını taşıyor",
+                set(cevap_) == set(ayarlar.UST_DUZEY_ADLARI.values()), sorted(cevap_))
+        for sizinti in ("gorunum", "ozet", "parcalar", "gruplar", "kullanim", "model"):
+            kontrol(f"arayüz alanı servis cevabına sızmıyor: {sizinti}", sizinti not in cevap_)
+        kontrol("data: önekli base64 de kabul ediliyor",
+                iste({"image": "data:image/jpeg;base64," + gercek,
+                      "expenseType": "y"})[0] == 200)
+
+        # ARAYÜZ UÇLARI SERVİSTE YOK: üretimde HTML/istem uçları açılmamalı.
+        for yol in ("/", "/api/fis", "/api/sor", "/api/istem"):
+            kod_, cevap_, _ = iste({"image": gercek, "expenseType": "p"}, yol)
+            kontrol(f"arayüz yolu serviste kapalı: {yol}",
+                    kod_ == 404 and (cevap_.get("error") or {}).get("code") == "YOL_YOK",
+                    (yol, kod_))
+
+        # Eşzamanlılık sınırı: kuyrukta bekletmeden 503 + Retry-After.
+        for _ in range(servis.ESZAMANLI):
+            servis._kapi.acquire()
+        try:
+            kod_, cevap_, basliklar = iste({"image": jpeg, "expenseType": "p"})
+            kontrol("sınır dolunca 503 MESGUL dönüyor",
+                    kod_ == 503 and (cevap_.get("error") or {}).get("code") == "MESGUL",
+                    (kod_, cevap_))
+            kontrol("503 yanıtında Retry-After başlığı var",
+                    basliklar.get("Retry-After") == str(servis.BEKLE),
+                    basliklar.get("Retry-After"))
+        finally:
+            for _ in range(servis.ESZAMANLI):
+                servis._kapi.release()
+        kontrol("sınır boşalınca istek yine kabul ediliyor (kapı sızdırmıyor)",
+                iste({"image": "!!!", "expenseType": "p"})[0] == 400)
+
+        # Sağlık ucu ücretsiz: OpenAI'a istek gitmemeli.
+        once = len(cagrilar)
+        with urllib.request.urlopen(kok + "/saglik", timeout=10) as c:
+            saglik = json.loads(c.read())
+        kontrol("sağlık ucu ok döndü ve katalog satırlarını sayıyor",
+                saglik.get("status") == "ok" and saglik.get("catalogRows", 0) > 0, saglik)
+        kontrol("sağlık ucu API'ye istek atmıyor", len(cagrilar) == once,
+                (once, len(cagrilar)))
+
+        # Port paylaşılmıyor: eski bir örnek ayakta kalırsa istekler ikiye
+        # bölünür ve hangi sürümün cevapladığı belirsizleşir.
+        try:
+            ikinci = servis.TekPortSunucu(("127.0.0.1", sunucu.server_address[1]),
+                                          servis.Sunucu)
+            ikinci.server_close()
+            kontrol("meşgul port ikinci kez açılamıyor", False, "açıldı")
+        except OSError:
+            kontrol("meşgul port ikinci kez açılamıyor", True)
+    finally:
+        gpt_gorsel.istek_gonder = asil
+        if sunucu:
+            sunucu.shutdown()
+            sunucu.server_close()
+
+
 def test_erisim():
     baslik("10) Ağ erişimi")
 
@@ -1152,24 +1182,10 @@ def test_erisim():
         # Kimlik doğrulama KALDIRILDI (kullanıcı kararı). Test bunu açıkça
         # kilitliyor: geri gelirse ya da yanlışlıkla 401 dönülürse görünsün.
         kontrol("kimlik doğrulama yok: GET / serbest", iste() == 200, iste())
-        kontrol("sağlık ucu da serbest", iste("/saglik") == 200, iste("/saglik"))
+        kontrol("istem ucu da serbest", iste("/api/istem") == 200, iste("/api/istem"))
         kontrol("401 dönen bir yol kalmadı",
                 not hasattr(arayuz, "PAROLA"), "PAROLA sabiti hâlâ var")
 
-        # SERVİS KİPİ: meşgul portta başka porta KAYMAMALI. Elde kullanımda
-        # kaymak kolaylık, serviste tehlike: çağıran 8000'e yapılandırılmışken
-        # servis sessizce 8001'e geçerse entegrasyon kırılır ve kimse görmez.
-        mesgul = sunucu.server_address[1]
-        kaydi = arayuz.sunucuyu_baslat("127.0.0.1", mesgul, tek_port=False)
-        kontrol("normal kipte meşgul port boş porta kayıyor",
-                kaydi.server_address[1] != mesgul, kaydi.server_address[1])
-        kaydi.server_close()
-        try:
-            arayuz.sunucuyu_baslat("127.0.0.1", mesgul, tek_port=True)
-            kontrol("servis kipinde meşgul port hata veriyor", False, "kaydı")
-        except SystemExit as hata:
-            kontrol("servis kipinde meşgul port hata veriyor",
-                    "meşgul" in str(hata), str(hata)[:60])
     finally:
         if sunucu:
             sunucu.shutdown()
@@ -1805,7 +1821,8 @@ def main():
     for test in (test_metin, test_katalog, test_masraf, test_cikti_bicimi,
                  test_fis_aciklamasi, test_karma_bolme, test_dayaniklilik,
                  test_istek, test_exif,
-                 test_kirpma, test_bolme, test_arayuz, test_erisim, test_istemler):
+                 test_kirpma, test_bolme, test_arayuz, test_servis, test_erisim,
+                 test_istemler):
         try:
             test()
         except Exception as hata:

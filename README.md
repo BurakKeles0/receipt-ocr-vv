@@ -282,7 +282,8 @@ sabit adlı bir `gorunum` paketi gönderir. Bölünen fotoğrafın parça
 
 | Dosya | Görevi |
 |---|---|
-| `arayuz.py` / `arayuz.html` | Yerel web arayüzü (sunucu + sayfa) |
+| `servis.py` | **Sunucuya kurulan servis**: arayüzsüz, `POST /fis` + `GET /saglik` |
+| `arayuz.py` / `arayuz.html` | Yerel web arayüzü — elle deneme aracı, üretime kurulmaz |
 | `fis_oku.py` | Fiş okuma orkestratörü ve komut satırı |
 | `gpt_gorsel.py` | OpenAI taşıma katmanı: istek kurma, EXIF, JSON modu, uyarlama |
 | `masraf.py` | KDV tutarlılık kontrolü + kategori → masraf kodu |
@@ -575,7 +576,7 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **341 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+gitmez. Şu an **345 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
 katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
 biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
 **çok fişli fotoğrafı bölme** (23 gerçek fotoğrafın profilleriyle — fotoğrafsız
