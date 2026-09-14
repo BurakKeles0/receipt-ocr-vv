@@ -982,6 +982,74 @@ def test_arayuz():
                 len(veri.get("gruplar") or []) == len(parca),
                 (len(veri.get("gruplar") or []), len(parca)))
 
+        # --- SERVİS UCU (POST /fis) — sözleşmesi SERVIS.md'de -------------
+        def servis(govde, yol="/fis"):
+            """(HTTP kodu, cevap, başlıklar) döner; hata kodunda da patlamaz."""
+            istek_ = urllib.request.Request(
+                kok + yol, data=json.dumps(govde).encode(),
+                headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(istek_, timeout=20) as c:
+                    return c.status, json.loads(c.read()), dict(c.headers)
+            except urllib.error.HTTPError as h:
+                return h.code, json.loads(h.read() or b"{}"), dict(h.headers)
+
+        jpeg = base64.b64encode(b"\xff\xd8\xff" + b"x" * 40).decode()
+
+        # Hatalar GERÇEK durum kodu döndürmeli: çağıran sistem yeniden deneme
+        # kararını koda göre veriyor (arayüz ucu hataları 200 ile döndürüyor,
+        # servis ucunun farkı tam olarak bu).
+        for ad, govde, bek_kod, bek_hata in (
+                ("image yok", {"expenseType": "p"}, 400, "IMAGE_YOK"),
+                ("image boşluk", {"image": "  ", "expenseType": "p"}, 400, "IMAGE_YOK"),
+                ("expenseType yok", {"image": jpeg}, 400, "EXPENSETYPE_GECERSIZ"),
+                ("expenseType geçersiz", {"image": jpeg, "expenseType": "z"},
+                 400, "EXPENSETYPE_GECERSIZ"),
+                ("base64 bozuk", {"image": "!!!", "expenseType": "p"}, 400, "IMAGE_BOZUK"),
+                ("görsel değil", {"image": base64.b64encode(b"duz metin" * 4).decode(),
+                                  "expenseType": "p"}, 415, "IMAGE_TANINMADI"),
+                ("HEIC", {"image": base64.b64encode(
+                    b"\x00\x00\x00\x18ftypheic" + b"x" * 40).decode(),
+                    "expenseType": "y"}, 415, "IMAGE_TANINMADI")):
+            kod_, cevap_, _ = servis(govde)
+            kontrol(f"servis hatası doğru: {ad}",
+                    kod_ == bek_kod and (cevap_.get("error") or {}).get("code") == bek_hata,
+                    (kod_, cevap_))
+        kod_, cevap_, _ = servis({"image": base64.b64encode(
+            b"\x00\x00\x00\x18ftypheic" + b"x" * 40).decode(), "expenseType": "y"})
+        kontrol("HEIC mesajı ne yapılacağını söylüyor",
+                "JPEG" in (cevap_.get("error") or {}).get("message", ""), cevap_)
+
+        kontrol("expenseType yazımları kabul ediliyor (p/P/personel/y/Y/yonetici)",
+                all(servis({"image": jpeg, "expenseType": t})[1].get("error", {})
+                    .get("code") != "EXPENSETYPE_GECERSIZ"
+                    for t in ("p", "P", "personel", "y", "Y", "yonetici", "YÖNETİCİ")))
+
+        # Başarılı çağrı: cevapta YALNIZCA muhasebe alanları olmalı. Arayüze
+        # özel paketler (görünüm, küçük resimler) çağıran sisteme gitmemeli —
+        # küçük resimler megabaytlara çıkıyor.
+        gercek_jpeg = base64.b64encode(_bayt(_metinli_gorsel(
+            420, 560, (60, 60, 360, 500)))).decode()
+        kod_, cevap_, _ = servis({"image": gercek_jpeg, "expenseType": "p"})
+        kontrol("geçerli istek 200 döndü", kod_ == 200, (kod_, cevap_))
+        kontrol("cevap yalnızca muhasebe alanlarını taşıyor",
+                set(cevap_) == set(ayarlar.UST_DUZEY_ADLARI.values()), sorted(cevap_))
+        for sizinti in ("gorunum", "ozet", "parcalar", "gruplar", "kullanim", "model"):
+            kontrol(f"arayüz alanı servis cevabına sızmıyor: {sizinti}",
+                    sizinti not in cevap_)
+        kontrol("data: önekli base64 de kabul ediliyor",
+                servis({"image": "data:image/jpeg;base64," + gercek_jpeg,
+                        "expenseType": "y"})[0] == 200)
+
+        # Sağlık ucu ücretsiz: OpenAI'a istek gitmemeli.
+        once = len(cagrilar)
+        with urllib.request.urlopen(kok + "/saglik", timeout=10) as c:
+            saglik = json.loads(c.read())
+        kontrol("sağlık ucu ok döndü ve katalog satırlarını sayıyor",
+                saglik.get("status") == "ok" and saglik.get("catalogRows", 0) > 0, saglik)
+        kontrol("sağlık ucu API'ye istek atmıyor", len(cagrilar) == once,
+                (once, len(cagrilar)))
+
         # /api/istem dosyadaki metni veriyor mu?
         with urllib.request.urlopen(kok + "/api/istem", timeout=10) as c:
             istem = json.loads(c.read())
