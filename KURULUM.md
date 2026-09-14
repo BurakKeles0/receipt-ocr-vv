@@ -38,6 +38,33 @@ Kurulum gününde beklemeye düşmemek için önden açılmalı:
 
 Ayrıca elinizde olmalı: **OpenAI API anahtarı** ve **`Masraf Listesi.xlsx`**.
 
+### ⚠️ Eski OCR servisiyle çakışma
+
+Şirkette **zaten çalışan bir fiş servisi var**: OCR projesi, `YRGCWEBSRV1`
+(172.16.1.50) üzerinde **port 8000**, Windows servisi `FisServisi`, güvenlik
+duvarı kuralı `Fis Servisi 8000 - kurumsal ag`, ucu da `POST /fis`.
+
+Çakışma yalnızca portta değil — **ikisinin de ucu `POST /fis`** ve ikisi de
+"fiş servisi" diye anılıyor. Ayırt edilmezse çağıran sistem yanlışlıkla eskisine
+bağlanır ve **farklı biçimde cevap alır**: OCR tek kayıt döndürüyor, bu servis
+kayıt LİSTESİ döndürüyor (bkz. SERVIS.md §3). Hata vermez, sessizce yanlış
+ayrıştırılır.
+
+Aynı sunucuya kuracaksanız üçünü de farklılaştırın:
+
+| | eski (OCR) | yeni |
+|---|---|---|
+| Port | 8000 | **8010** (ya da 5.1'de bulduğunuz boş port) |
+| Windows servisi | `FisServisi` | `FisOkumaV2` |
+| Güvenlik duvarı kuralı | `Fis Servisi 8000 - kurumsal ag` | `Fis Okuma V2 8010 - <cagiran>` |
+
+Ayrı sunucuya kuracaksanız port çakışmaz, ama **ad ve uç benzerliği durur**:
+çağıran sisteme verilen adresin hangisi olduğu net olmalı.
+
+> İki servisi birlikte mi çalıştıracaksınız, yoksa yenisi eskisinin yerini mi
+> alacak? Bu bir kurulum kararı değil; önce netleştirin. İkisi birden açık
+> kalırsa aynı fiş iki farklı sistemde iki farklı masraf kaydı üretebilir.
+
 ---
 
 ## 1. Python kurulumu
@@ -227,6 +254,10 @@ $dolu = (Get-NetTCPConnection -State Listen).LocalPort | Sort-Object -Unique
 Seçtiğiniz portu **not edin**: aynı numara 6. adımda (NSSM Arguments),
 7. adımda (güvenlik duvarı kuralı) ve çağıran sisteme verilecek adreste
 kullanılacak.
+
+> Aynı sunucuda eski OCR servisi varsa **8000 zaten dolu** olacaktır (bkz.
+> 0. bölümdeki çakışma uyarısı). Bu belgedeki `8000` örnekleri yerine
+> seçtiğiniz portu kullanın.
 
 > **Boş görünüyor ama bağlanamıyorsa:** Windows'ta `http.sys` bir portu
 > *rezerve* etmiş olabilir (IIS ya da WinRM); o zaman `netstat` boş gösterir
