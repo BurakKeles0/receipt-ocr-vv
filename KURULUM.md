@@ -194,10 +194,58 @@ Doğrulama 5. adımda: servis anahtarsız başlarsa açık bir hata veriyor
 görmek, sorun çıktığında hangi katmanda olduğunu belli eder. (OCR kurulumunda
 en çok işe yarayan adım buydu.)
 
+### 5.1 Önce portun boş olduğunu doğrulayın
+
+Servis meşgul portta başka porta kaymaz, açık hatayla durur — ama hangi
+uygulamanın orada olduğunu önceden bilmek daha iyi:
+
+```powershell
+$port = 8000
+$d = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+if ($d) {
+  "PORT $port MESGUL:"
+  $d | Select-Object LocalAddress, OwningProcess,
+      @{n='Surec'; e={ (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }}
+} else { "PORT $port BOS - kullanilabilir." }
+```
+
+Eski sistemlerde `Get-NetTCPConnection` yoksa:
+
+```powershell
+netstat -ano | findstr ":8000"
+```
+
+**Port meşgulse oradaki uygulamayı DURDURMAYIN.** Başka bir port seçmek her
+zaman daha güvenli; hangi servisin neye bağımlı olduğunu bilemezsiniz. Boş bir
+port bulmak için:
+
+```powershell
+$dolu = (Get-NetTCPConnection -State Listen).LocalPort | Sort-Object -Unique
+8000..8100 | Where-Object { $_ -notin $dolu } | Select-Object -First 5
+```
+
+Seçtiğiniz portu **not edin**: aynı numara 6. adımda (NSSM Arguments),
+7. adımda (güvenlik duvarı kuralı) ve çağıran sisteme verilecek adreste
+kullanılacak.
+
+> **Boş görünüyor ama bağlanamıyorsa:** Windows'ta `http.sys` bir portu
+> *rezerve* etmiş olabilir (IIS ya da WinRM); o zaman `netstat` boş gösterir
+> ama bağlanma başarısız olur. Kontrol:
+>
+> ```powershell
+> netsh http show urlacl | Select-String ":8000"
+> ```
+>
+> Bir satır dönerse o portu bırakın, başka bir port seçin.
+
+### 5.2 Servisi elle başlatın
+
 ```powershell
 cd C:\Services\fis-okuma
 python servis.py --host 0.0.0.0 --port 8000
 ```
+
+### 5.3 Sağlık ucunu kontrol edin
 
 Başka bir pencerede:
 
@@ -216,7 +264,9 @@ ok             151             2 gpt-4o                8
 `catalogRows` sıfır ya da hata dönüyorsa katalog yolu yanlıştır — servise
 geçmeden düzeltin.
 
-Gerçek bir fişle de deneyin (`test.jpg` sunucuda bir yerde olsun):
+### 5.4 Gerçek bir fişle deneyin
+
+(`test.jpg` sunucuda bir yerde olsun)
 
 ```powershell
 $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\gecici\test.jpg"))
