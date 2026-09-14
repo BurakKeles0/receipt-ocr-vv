@@ -356,10 +356,12 @@ function fisYaz(fis, gorunum, sayac, parcalar = [], gruplar = [], sakla = true) 
     bas.className = "baslik";
     // Uzun bir fiş ikiye bölündüyse görsel sayısı belge sayısından fazladır;
     // başlık bunu söylemezse kullanıcı fazladan görseli fazladan fiş sanar.
-    const belgeSayisi = new Set(gruplar).size || parcalar.length;
-    bas.textContent = parcalar.length > belgeSayisi
-      ? `Fotoğraf ${belgeSayisi} belgeye bölündü, ${parcalar.length} görsel `
-        + `gönderildi — aynı belgenin yarıları aynı numarayı taşır`
+    // Bölücü BELGE değil PARÇA buluyor: bir parça fiş olmayabilir (POS cihazı,
+    // diyagram kâğıdı). "N belgeye bölündü" demek bilmediğimizi iddia etmek olur.
+    const parcaSayisi = new Set(gruplar).size || parcalar.length;
+    bas.textContent = parcalar.length > parcaSayisi
+      ? `Fotoğraf ${parcaSayisi} parçaya bölündü, ${parcalar.length} görsel `
+        + `gönderildi — uzun parçanın yarıları aynı numarayı taşır`
       : `Fotoğraf ${parcalar.length} parçaya bölündü — her parçada tek bir fiş olmalı`;
     const resimler = document.createElement("div");
     resimler.className = "resimler";
@@ -371,9 +373,9 @@ function fisYaz(fis, gorunum, sayac, parcalar = [], gruplar = [], sakla = true) 
       const etiket = grup === undefined
         ? `parça ${i + 1}`
         : (kardes.length > 1
-            ? `belge ${grup} · ${gruplar.slice(0, i + 1).filter((g) => g === grup).length}`
+            ? `parça ${grup} · ${gruplar.slice(0, i + 1).filter((g) => g === grup).length}`
               + `/${kardes.length}`
-            : `belge ${grup}`);
+            : `parça ${grup}`);
       const fig = document.createElement("figure");
       const img = document.createElement("img");
       img.src = p;
