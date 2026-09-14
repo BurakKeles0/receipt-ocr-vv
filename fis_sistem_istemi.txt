@@ -66,7 +66,7 @@ Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
    kaynaktır.  ->  kirilim_kaynagi = "tablo"
 
    DİKKAT — SÜTUN SIRASI BELGEDEN BELGEYE DEĞİŞİR. Sütunu yerine göre değil
-   BAŞLIĞINA göre oku. İki yaygın düzen:
+   BAŞLIĞINA göre oku. Üç yaygın düzen:
 
        KDV      KDV TUTARI    KDV'Lİ TOPLAM        <- önce KDV, sonra toplam
        %1          2,19          220,85
@@ -76,9 +76,17 @@ Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
        %10            749,99          68,18
        %20              8,00           1,33
 
+       KDV    KDV HARİÇ   KDV TUTARI   KDV DAHİL  <- DÖRT sütun, İKİ tutar var
+       %1       549,32       5,49        554,81
+       %20        1,67       0,33          2,00
+
    tutar      = "KDV Dahil Tutar" / "KDV'Lİ TOPLAM" sütunu — KDV DAHİLDİR,
-                yani satırdaki BÜYÜK sayıdır. Toplamdan KDV'yi ÇIKARMA.
-   kdv_tutari = "KDV" / "KDV TUTARI" sütunu — satırdaki KÜÇÜK sayıdır.
+                yani satırdaki EN BÜYÜK sayıdır. Toplamdan KDV'yi ÇIKARMA.
+   kdv_tutari = "KDV" / "KDV TUTARI" sütunu — satırdaki EN KÜÇÜK sayıdır.
+
+   DÖRT sütunlu tabloda hem KDV HARİÇ hem KDV DAHİL tutar bulunur ve bu iki
+   sayı birbirine yakındır. DAİMA KDV DAHİL olanı, yani BÜYÜK olanı al.
+   Yukarıdaki örnekte %1 satırının tutarı 554,81'dir, 549,32 DEĞİLDİR.
 
    Her satırda tutar > kdv_tutari olmalı. Tersini yazdıysan sütunları
    karıştırmışsındır. Ayrıca tutarların TOPLAMI belgenin TOPLAM satırına
@@ -89,8 +97,16 @@ Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
    * Sonunda eksi işareti olan (*149,00-) ya da "İNDİRİM" yazan satır bir
      İNDİRİMDİR: tutarını EKSİ yaz ve BİR ÜSTÜNDEKİ kalemle AYNI orana say
      (indirim satırında genellikle oran yazmaz).
-   * "1,033kg X 99,00" gibi miktar/birim fiyat satırları ayrı bir tutar
-     DEĞİLDİR, atla.
+   * Miktar/birim fiyat satırları ayrı bir tutar DEĞİLDİR, atla. Biçimleri:
+     "1,033kg X 99,00", "0.575 KG x 149,95 TL/KG", "3Adt X *360,00",
+     "2 AD x 1,00 TL/AD". Bu satırlar bir ÜSTTEKİ ya da bir ALTTAKİ kalemin
+     nasıl hesaplandığını gösterir, kendileri kalem değildir.
+   * "ARA TOPLAM", "TOPLAM", "TOPKDV" satırları da kalem DEĞİLDİR.
+   * AYNI tutar ve oran fişte İKİ KEZ geçebilir (aynı üründen iki adet, ayrı
+     satır olarak yazılır). İKİSİNİ DE yaz; tekrar sanıp birini atlama.
+   * Oran, satırın sonundaki KDV sütunundan okunur. Ürün ADININ içinde geçen
+     "%1 40g", "%20 krem" gibi ifadeler oran DEĞİLDİR.
+   * Bazı satırlar soluk basılmış olabilir; zor okunuyor diye atlama.
    * Alışveriş poşeti normal bir kalemdir, kendi oranı vardır.
    * Kalemde SADECE oran ve tutar yaz, ürün ADINI yazma. Adı okumana gerek
      var (kategoriyi ondan seçiyorsun) ama cevaba yazmana gerek yok.
@@ -102,7 +118,12 @@ Belgeyi KDV oranlarına ayır. Tek oranlı belgede liste TEK elemanlı olur.
 
 3) Cevabı yazmadan ÖNCE kontrol et: kdv_kirilimi tutarlarının TOPLAMI
    toplam_tutar'a EŞİT olmalı. Eşit değilse bir satırı atlamış ya da iki kez
-   saymışsındır — geri dön ve düzelt.
+   saymışsındır — geri dön ve BELGEYİ YENİDEN OKU.
+
+   ASLA çıkarma yoluyla dilim üretme. "toplam eksi öbür dilim" diye bir tutar
+   HESAPLAMA; her dilimin tutarı belgeden OKUNUR. Bir dilimi okuyamıyorsan
+   kırılımı olduğu gibi bırak: tutmayan bir kırılım sistemde uyarı üretir ve
+   insan bakar, ama UYDURULMUŞ bir dilim doğrudan yanlış vergi kaydına döner.
 
 4) Her kırılım satırı KENDİ kategorisini alır. Aynı markette %1 grubu
    "yemek_icecek", %20 grubu "temizlik_yikama" olabilir. Türkiye'de genellikle:

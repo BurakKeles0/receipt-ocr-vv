@@ -1572,6 +1572,20 @@ def test_istemler():
     kontrol("POS slibi kuralı var", "slip" in sistem.lower())
     kontrol("istemde fişin üst/alt yarısı kuralı var (uzun parça bölmesinin savunması)",
             "ÜST YARISI" in sistem and "TOPLAM satırı bulunmaz" in sistem)
+    # §5h'de ölçülen istem düzeltmeleri. Her biri gerçek bir model hatasına
+    # karşılık geliyor; sessizce silinmesinler diye burada kilitli.
+    kontrol("istemde DÖRT sütunlu KDV tablosu tarif ediliyor (ÇAĞRI 549,32 hatası)",
+            "DÖRT sütun" in sistem and "KDV HARİÇ" in sistem and "554,81" in sistem)
+    kontrol("istemde geriye hesaplama yasağı var (uydurulmuş dilim)",
+            "ASLA çıkarma yoluyla dilim üretme" in sistem)
+    kontrol("istemde tekrar eden özdeş kalem kuralı var (MACROCENTER 239,95)",
+            "İKİ KEZ geçebilir" in sistem and "İKİSİNİ DE yaz" in sistem)
+    kontrol("istemde birim fiyat satırı biçimleri sayılıyor (AXİS 3Adt X)",
+            "3Adt X" in sistem and "TL/KG" in sistem)
+    kontrol("istemde ürün adındaki oran ifadesi uyarısı var (AXİS %1 40g)",
+            "%1 40g" in sistem)
+    kontrol("istemde ARA TOPLAM'ın kalem olmadığı yazıyor",
+            "ARA TOPLAM" in sistem)
     kontrol("tutarlılık kontrolü kuralı var", "TUTARLILIK" in sistem)
     kontrol("çıktı fis_sayisi/fisler yapısında", '"fis_sayisi"' in sistem and '"fisler"' in sistem)
     eksik = [k for k in ayarlar.KATEGORI_GRUPLARI if f"- {k}:" not in kullanici]
