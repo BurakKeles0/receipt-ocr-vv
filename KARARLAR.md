@@ -34,7 +34,8 @@ Sunucular farklı portlarda: `main` 8765, `deneme` 8790 (`--port` ile).
 Son iş: çok fişli fotoğrafı belge belge bölme (§5d), üç commit —
 `19156e8` motor, `8a148d8` bağlantı + istem, `34044b4` arayüz — ve bu kayıt.
 Ardından ikinci tur (14 yeni fotoğraf, §5e) ve iki düzeltme: `98f32c5` Kapı 3'te
-bölme iptali, ardından kesim çizgisinin gerçek masaya taşınması ve bu kayıt.
+bölme iptali, `47aa05e` kesim çizgisinin gerçek masaya taşınması. En son
+`83c522c`: kıymık süzgecinin sessiz kayıp açığı (§5f).
 `c38cfbe`'ye kadar push edildi; sonrası **henüz push edilmedi**. `main`'e
 birleştirilmedi (§7).
 
@@ -196,6 +197,7 @@ daha kolay gözden kaçar.
 | Şerit sınavını bütün görsele göre ölçmek | **Ölçüldü:** kırpma kapalıyken 4 tek fişli fotoğrafın 4'ü de 3-5 parçaya bölünüyordu. Metin bölgesine göre ölçülüyor. |
 | Çöp parçayı (POS cihazı, kablo) yoğunlukla ayıklamak | **Ölçüldü:** çöp parça en yoğun bloğun %60'ı, gerçek ERGÜNEY fişi %52-56'sı — ayıran bir eşik yok. Çöp parçayı istemdeki kural ve arayüzdeki küçük resim karşılıyor. |
 | Fiş olamayacak kadar ince bloğu atıp bölmeye devam etmek | Uzun ince bir fiş hiçbir parçaya girmeden **sessizce kaybolurdu**. İnce blok bölmeyi tümden iptal ediyor. |
+| Parçalara girmeyen kıymık koşuyu kutuyu uzatarak kurtarmak | **Ölçüldü:** dağınık masada ilk parça 1075 piksel büyüyüp §5d'de atıldığı yazan çöpü (POS cihazı, kablo) geri alıyordu; Image (6) +749, Image (7) +711 px. Çözünürlük kazancını yiyor. Fiş kalınlığındaki koşu bunun yerine bölmeyi iptal ediyor (§5f). |
 | Image.jpg'yi de doğru bölmek için eşikleri gevşetmek | Aynı 9 fotoğrafa daha sıkı uydurmak olurdu (§8). Bugün 0/4 iken bölmeyle 3/4; kalan hata arayüzde görünüyor. |
 
 ---
@@ -587,21 +589,55 @@ kapatılınca düşüyor.
 geçici klasöründe kaldı; kalıcı olması gerekenler fikstüre, testlere ve bu
 kayda taşındı.
 
+## 5f. Bölmede sessiz kayıp: kıymık süzgecinin açığı
+
+Kod ve belge incelemesinde çıktı, ücretsiz ölçüldü, düzeltildi (`83c522c`).
+Bu 23 fotoğrafta kaybolan gerçek bir fiş **yok**; açık okuyarak bulundu,
+düzeltmesi de ölçülüp bedava olduğu görüldüğü için yapıldı.
+
+`_bloklar` eksenin %4'ünden (`BOLME_MIN_BLOK`) dar koşuları kıymık/gürültü
+sayıp atıyordu. Atılan koşu ince parça sınavına (`BOLME_MIN_SERIT_ORANI`) hiç
+ulaşmıyor, **parçalara da girmiyor**: parça kutuları blok kenarında + pay
+bitiyor, komşu bloğa olan boşluğun ortasında *buluşmuyor* — ortayı yalnızca üst
+sınır olarak kullanıyorlar. Yani fiş kalınlığında ama süzgeç altında kalan bir
+metin hiçbir parçaya girmeden kayboluyordu. §5'te "ince bloğu atıp bölmeye devam
+etmek" fikri tam bu yüzden reddedilmişti; koruma yalnızca süzgeçten **geçen**
+bloklara kurulmuştu.
+
+İlk teşhis eksikti: "iki bloğun arasında kalan kıymık zararsız, komşu parçaya
+girer" diye yazmıştım. Test bunu çürüttü — 200 birimlik profilde iki parça 33'te
+bitip 57'de başlıyor, aradaki şerit hiçbir parçada değil (§8).
+
+**Düzeltme:** düşen koşulardan biri fiş kalınlığındaysa o eksende bölme yok.
+Yönetici kuralın aynısı — şüphede bölme yok: bölmeden önceki davranışta bütün
+kare gittiği için orada hiçbir şey kaybolmuyor.
+
+**Sınav gerçek veride hiç tetiklenmiyor.** 23 gerçek + 4 sentetik profil, iki
+eksen: sıfır tetikleme, yani bugünkü 19/23 kararın hiçbiri değişmiyor. Ayrım
+bıçak sırtı da değil: bölünen eksenlerde en geniş düşen koşu eşiğin **0,41
+katı** (dağınık masa), ikincisi 0,39, gerisi 0,27 ve altı. Düşen koşular
+gürültü — masadaki leke, kadrajdaki el, kablo.
+
+267 → 275 kontrol. İki iptal testinin de (kenarda ve bloklar arasında) düzeltme
+geri alınınca düştüğü doğrulandı.
+
 ---
 
 ## 6. Bilinen sınırlar
 
 **Çok fişli fotoğraf: yalnızca yan yana, arası boş dizilmiş fişler bölünüyor**
-(§5d). Eşikler 9 fotoğrafa bakılarak seçildi, yeni fotoğraflarda doğrulanmadı.
-Bilinen durumlar:
+(§5d). Eşikler ilk 9 fotoğrafa bakılarak seçildi; 14 yeni fotoğrafla yapılan
+dış-örneklem sınavında 11'i doğru bölündü (§5e). Bilinen durumlar:
 - **Birbirine değen / üst üste binen fişler** aynı parçada kalıyor (Image.jpg'de
   3 fiş). O parça eskisi gibi düşük çözünürlükte okunuyor; GÜRMEN'in tutarı
   orada yine 1.426,80 okundu.
 - **Fiş olmayan nesneler** (POS cihazı, kablo) ayrı bir parça olabiliyor; model
   onu atlıyor, arayüzde görünüyor.
 - **Izgara düzeni** (2×2 gibi) belirsiz sayılıp hiç bölünmüyor.
-- **Fişinden ayrı parçaya düşen POS slibi hiç test edilmedi** — 9 fotoğrafın
-  hiçbirinde slip fişinden ayrı düşmedi. İstemde tek kayıt kuralı var.
+- **Fişinden ayrı parçaya düşen POS slibi hâlâ hiç test edilmedi** — 23
+  fotoğrafın hiçbirinde slip fişinden ayrı düşmedi. İstemde tek kayıt kuralı var.
+- **Parçalara girmeyecek, fiş kalınlığında bir metin varsa bölme iptal**
+  ediliyor (§5f). 23 fotoğrafın hiçbirinde tetiklenmedi.
 - Çok fişli fotoğraf birkaç saniye daha yavaş (görsel tokenı artıyor).
 - **Yan yatık dizilmiş fişler** (satır ekseninde bölünenler) modele yan yatık
   gidiyor, parça dikleştirilmiyor. İkinci turda kırılım 12'de 0, aynı parçalar
@@ -640,14 +676,14 @@ hata — `hasWarning` false kalıyor.
 
 ## 7. Sırada ne var
 
-### Yapıldı: çok fişli fotoğrafı belge belge bölme (§5d)
+### Yapıldı: bölme (§5d), dış-örneklem sınavı (§5e), sessiz kayıp (§5f)
 
-Onay bekleyen bu adım yapıldı. Sıradaki doğal adım **yeni fotoğraflarla
-doğrulama**, çünkü eşikler 9 fotoğrafa göre seçildi. Özellikle görülmesi
-gerekenler: birbirine değen fişler, fişinden ayrı düşen POS slibi (hiç test
-edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
-`test_bolme_profilleri.json`'a yeni vaka eklemek ücretsiz: fotoğrafın profili
-çıkarılıp beklenen kararla yazılıyor, fotoğrafın kendisi depoya girmiyor.
+Bölme kuruldu, 14 yeni fotoğrafla sınandı ve üç düzeltme aldı (Kapı 3, kesim
+çizgisi, kıymık süzgeci). Hâlâ görülmemiş dizilimler: **fişinden ayrı düşen POS
+slibi** (23 fotoğrafın hiçbirinde olmadı), 2×2 ızgara, 58 mm'lik dar fişler, çok
+uzun market fişi. `test_bolme_profilleri.json`'a yeni vaka eklemek ücretsiz:
+fotoğrafın profili çıkarılıp beklenen kararla yazılıyor, fotoğrafın kendisi
+depoya girmiyor.
 
 ### İkinci turun açık bıraktıkları (§5e)
 
@@ -658,6 +694,11 @@ edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
 - **İstem:** dört sütunlu tablo düzeni; "aynı tutar iki kez geçebilir, atlama";
   "3Adt X *360,00 birim fiyattır"; "toplam tutmuyorsa dilim uydurma" (şimdiki
   "geri dön ve düzelt" kuralı geriye hesaplamayı teşvik ediyor). Ölçüm ister.
+- **Parça kutularını boşluğun ortasında buluşturmak.** Bugün kutular blok
+  kenarında bitiyor, ortayı yalnızca üst sınır olarak kullanıyor; aradaki şerit
+  hiçbir parçada değil (§5f). Buluşturmak kaybı tümden kapatırdı ve parça
+  kırpması fazlalığı zaten geri keserdi — ama bölünen 17 eksenin *her* iç
+  kenarını değiştirir, o yüzden fotoğraflarla gözle doğrulanmadan yapılmamalı.
 - **İnce bloğu komşusuna katmak:** (14)'te bölmeyi iptal eden ince blok AXİS'in
   tutar sütunuydu; en yakın komşusuna katılsaydı iki fiş doğru ayrılırdı.
 - Üst üste binen fişler (15) profille ayrılamıyor.
@@ -694,7 +735,7 @@ edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
 - **Varsayılanlar sorulmadan değiştirilmiyor.** Ölçüm sunulur, kararı kullanıcı
   verir. (Model varsayılanı bir kez habersiz değiştirildi, geri alındı.)
 - **Testler ücretsiz/ücretli ayrımıyla.** `python test_fis.py` sahte sağlayıcıyla
-  çalışır, API'ye hiç istek gitmez — şu an **267 kontrol**. Gerçek fişler
+  çalışır, API'ye hiç istek gitmez — şu an **275 kontrol**. Gerçek fişler
   `--gorsel` ile, her görsel bir API çağrısı.
 - Her düzeltme için gerileme testi yazılıyor; gerekçe koda yorum olarak
   düşülüyor ki altı ay sonra "bu eşik neden böyle" sorusunun cevabı orada olsun.
@@ -726,5 +767,9 @@ edilmedi), 2×2 dizilim, 58 mm'lik dar fişler, çok uzun market fişi.
 - **Kısmi sonuca güvenilmiyor.** Bir bölmenin bir parçası tutarsızsa kardeşleri
   de geriye hesaplamayla üretilmiş olabilir: gözlenen beş kısmi bölmenin beşinde
   kodlu kardeş yanlıştı.
+- **"Zararsız" demeden önce ölç.** Bloklar arasında kalan kıymığın komşu
+  parçaya gireceğini varsaymıştım; kutuların boşluğun ortasında buluşmadığı
+  ancak iddiayı teste çevirince ortaya çıktı (§5f). Gerekçe yazarken kodun ne
+  yaptığını değil ne yapacağını sandığımı yazmak en kolay hata.
 - **Parça sınırları sayıyla değil kenarla doğrulanıyor.** İkinci turda sayılar
   14'te 11 doğruydu; kenarlar tek tek ölçülünce üç kesim çıktı.

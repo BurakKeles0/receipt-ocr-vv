@@ -402,10 +402,11 @@ def fis_havuzlari(fis, kat=None, tip=None, belge_no=None):
                                f"kayıt üretilmedi."]
 
     # Kapı 3 bir parçayı düşürürse BÜTÜN bölme iptal. Eskiden yalnızca o parça
-    # "Uyarı" alıyor, kardeşleri kodlarını koruyordu. ÖLÇÜLDÜ: gözlenen iki
-    # kısmi bölmenin ikisinde de kodlu kardeş YANLIŞTI — MACROCENTER 206,00
-    # (doğrusu 856,16) ve ÇAĞRI 549,32 (doğrusu 554,81; model dört sütunlu
-    # tablodan KDV hariç sütunu almış). Model okuyamadığı dilimi toplam tutsun
+    # "Uyarı" alıyor, kardeşleri kodlarını koruyordu. ÖLÇÜLDÜ: gözlenen beş
+    # kısmi bölmenin beşinde de kodlu kardeş YANLIŞTI — MACROCENTER 206,00
+    # (doğrusu 856,16), ÇAĞRI 549,32 iki kez (doğrusu 554,81; model dört
+    # sütunlu tablodan KDV hariç sütunu almış), yan yatık ölçümde ÇAĞRI 49,90
+    # ve MACROCENTER 314,97. Model okuyamadığı dilimi toplam tutsun
     # diye geriye hesaplıyor: Kapı 1 geçiyor, KDV sütunu doğru okunduğu için
     # Kapı 2 de. Tutarsızlık yalnızca geriye hesaplanan parçada görünüyor ama
     # kardeşinin tutarını da güvenilmez yapıyor.

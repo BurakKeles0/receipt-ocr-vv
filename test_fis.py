@@ -594,10 +594,10 @@ def test_bolme():
     finally:
         gpt_gorsel.istek_gonder, gpt_gorsel.gorseli_data_uri_yap = asil_istek, asil_hazir
 
-    # 8) GERÇEK FOTOĞRAFLAR, ücretsiz. 9 gerçek fotoğrafın ve 4 sentetik
-    #    vakanın metin profilleri fikstürde; karar kuralı fotoğraflara ve
-    #    API'ye ihtiyaç duymadan sınanıyor. 'karar' ÖLÇÜLEN karardır
-    #    (KARARLAR §5d) — kural değişirse hangi fotoğrafın etkilendiği tek
+    # 8) GERÇEK FOTOĞRAFLAR, ücretsiz. 23 gerçek fotoğrafın (iki tur) ve 4
+    #    sentetik vakanın metin profilleri fikstürde; karar kuralı fotoğraflara
+    #    ve API'ye ihtiyaç duymadan sınanıyor. 'karar' ÖLÇÜLEN karardır
+    #    (KARARLAR §5d, §5e) — kural değişirse hangi fotoğrafın etkilendiği tek
     #    bakışta görünsün diye her vaka ayrı kontrol.
     fikstur = json.loads((KLASOR / "test_bolme_profilleri.json").read_text(encoding="utf-8"))
     for f in fikstur["vakalar"]:

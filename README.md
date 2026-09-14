@@ -475,7 +475,8 @@ bütçesini alıyor (fiş başına 353-571 px).
 Fişler **metin dokusunun** sütun/satır profilinden ayrılıyor (kırpmayla aynı
 maske). Kural bilerek temkinli: yan yana dizilmiş, arası boş fişleri böler;
 tek bir fişi bantlarına ya da sütunlarına ayırmaz; belirsizse (ızgara, 6'dan
-fazla parça, fiş olamayacak kadar ince parça) **hiç bölmez** — o zaman boru
+fazla parça, fiş olamayacak kadar ince parça, hiçbir parçaya girmeyecek fiş
+kalınlığında metin) **hiç bölmez** — o zaman boru
 hattı birebir eskisi gibi. 9 gerçek fotoğrafın 8'inde doğru bölüyor, tek fişli
 hiçbir fotoğrafı bölmüyor; ikinci turda 14 yeni fotoğrafın 11'inde doğru.
 Kesim çizgisi bloğun kenarında değil gerçek masada: fişin seyrek kenarı (sağa
@@ -541,10 +542,10 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **267 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+gitmez. Şu an **275 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
 katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
 biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
-**çok fişli fotoğrafı bölme** (9 gerçek fotoğrafın profilleriyle — fotoğrafsız
+**çok fişli fotoğrafı bölme** (23 gerçek fotoğrafın profilleriyle — fotoğrafsız
 ve API'siz), kusurlu model çıktısına dayanıklılık, arayüz uçları, istem
 dosyaları.
 
@@ -569,8 +570,8 @@ ekleyebilirsiniz.
 - **Çok fişli fotoğrafta yalnızca yan yana, arası boş dizilmiş fişler
   bölünür.** Birbirine değen ya da üst üste binen fişler aynı parçada kalır ve
   eskisi gibi düşük çözünürlükte okunur; ızgara düzeni hiç bölünmez. Bölme
-  eşikleri 9 fotoğrafa göre seçildi. En güvenilir yol hâlâ fişleri tek tek
-  çekmek.
+  eşikleri ilk 9 fotoğrafa göre seçildi, 14 yeni fotoğrafla sınandı (11'i
+  doğru). En güvenilir yol hâlâ fişleri tek tek çekmek.
 - **Yan yatık dizilmiş fişler** modele yan yatık gider, parça dikleştirilmez.
   Kırılım okuması belirgin şekilde bozuluyor (ölçüm: KARARLAR §5e); fişleri
   yazı dik okunacak şekilde dizmek şimdilik en iyi yol.
@@ -581,6 +582,6 @@ ekleyebilirsiniz.
   böyle bir fiş "listede yok" uyarısı alır.
 - **Masraf tipi (P/Y) fişten okunmaz**, dışarıdan verilir (`--tip`, arayüzde
   açılır liste, varsayılan `P`).
-- Gerçek fotoğraflarla ölçüm küçük örneklemde: 9 fotoğraf, aynı 4 fiş
-  (KARARLAR.md §5c, §5d). Farklı işletmeler, ışık ve dizilimlerle geniş bir
-  doğruluk ölçümü yapılmadı.
+- Gerçek fotoğraflarla ölçüm küçük örneklemde: iki turda 23 fotoğraf, 7 farklı
+  fiş (KARARLAR.md §5c, §5d, §5e). Farklı işletmeler, ışık ve dizilimlerle geniş
+  bir doğruluk ölçümü yapılmadı.
