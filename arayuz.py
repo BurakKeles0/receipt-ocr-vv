@@ -14,7 +14,6 @@ API isteğini gpt_gorsel.py yapar; anahtar tarayıcıya hiç gitmez.
 
 import argparse
 import base64
-import hmac
 import json
 import os
 import socket
@@ -32,7 +31,6 @@ ILK_PORT = 8765
 AZAMI_GOVDE = 40 * 1024 * 1024      # 40 MB — birkaç yüksek çözünürlüklü görsele yeter
 
 API_ANAHTARI = ""                   # main() içinde doldurulur
-PAROLA = ""                         # boşsa kimlik doğrulama kapalı
 
 # --- Servis ucu (POST /fis) -------------------------------------------------
 # Arayüzün /api/fis ucu tarayıcı için: hataları 200 ile döndürür, cevapta
@@ -98,45 +96,16 @@ class Sunucu(BaseHTTPRequestHandler):
         pass  # varsayılan istek logları gürültü yapmasın
 
     def _yetkili(self):
-        """PAROLA tanımlıysa HTTP Basic ile doğrular.
+        """Kimlik doğrulama YOK — her istek kabul edilir. (Kullanıcı kararı.)
 
-        Sunucu senin API anahtarınla istek atıyor: ağa açıldığında parolasız
-        bırakmak, aynı ağdaki herkesin senin kontörünü harcayabilmesi demek.
-        Basic auth düz HTTP üzerinde şifreleme sağlamaz (parola base64'tür,
-        gizli değildir) — ama kazara erişimi ve meraklı gözleri keser.
+        Servis kimlik doğrulaması olmadan çalışıyor; tek koruma güvenlik
+        duvarı kuralının KAYNAK IP ile kısıtlanmasıdır. Porta erişebilen
+        herkes fiş okutabilir ve OpenAI kontörünü harcayabilir.
+
+        Fonksiyon duruyor ki koruma geri isteniyorsa tek yerden eklensin:
+        bütün GET ve POST yolları buradan geçiyor.
         """
-        if not PAROLA:
-            return True
-        baslik = self.headers.get("Authorization", "")
-        if baslik.startswith("Basic "):
-            try:
-                cozulmus = base64.b64decode(baslik[6:]).decode("utf-8", "replace")
-                _, _, verilen = cozulmus.partition(":")
-                if hmac.compare_digest(verilen, PAROLA):
-                    return True
-            except Exception:
-                pass
-        # İstek gövdesini OKUYUP ATIYORUZ. Okumadan cevap verirsek keep-alive
-        # bağlantısında okunmamış bayt kalıyor ve Windows bağlantıyı resetliyor:
-        # istemci temiz bir 401 yerine "connection aborted" görüyor, yani
-        # tarayıcı parola sormuyor. (Testte yakalandı.)
-        try:
-            uzunluk = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            uzunluk = 0
-        while uzunluk > 0:
-            parca = self.rfile.read(min(uzunluk, 65536))
-            if not parca:
-                break
-            uzunluk -= len(parca)
-
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="Fis Okuyucu"')
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-        return False
-
-    # ---------------- GET ----------------
+        return True
 
     def do_GET(self):
         if not self._yetkili():
@@ -425,7 +394,7 @@ def sunucuyu_baslat(baglanma="127.0.0.1", ilk_port=ILK_PORT):
 
 
 def main():
-    global API_ANAHTARI, PAROLA
+    global API_ANAHTARI
     cekirdek.konsolu_utf8_yap()
     cekirdek.env_dosyasini_yukle()
 
@@ -434,12 +403,9 @@ def main():
                         help="Aynı ağdaki diğer cihazlara aç (varsayılan: sadece bu makine)")
     parser.add_argument("--port", type=int, default=ILK_PORT,
                         help=f"Başlangıç portu (varsayılan: {ILK_PORT})")
-    parser.add_argument("--parola", default=os.environ.get("FIS_OKUMA_PAROLA", ""),
-                        help="Tarayıcıda sorulacak parola (FIS_OKUMA_PAROLA ile de verilebilir)")
     arg = parser.parse_args()
 
     API_ANAHTARI = cekirdek.api_anahtarini_al()   # anahtar yoksa burada anlaşılır hata verir
-    PAROLA = arg.parola
 
     if not HTML_YOLU.is_file():
         sys.exit(f"HATA: arayuz.html bulunamadı: {HTML_YOLU}")
@@ -455,15 +421,13 @@ def main():
         if ip:
             print(f"Ağdan erişim:  http://{ip}:{port}/")
         print()
-        if PAROLA:
-            print("Parola koruması AÇIK. Tarayıcı kullanıcı adı da sorarsa boş bırakılabilir.")
-        else:
-            # Sunucu senin anahtarınla istek atıyor: parolasız açmak, ağdaki
-            # herkesin senin kontörünü harcayabilmesi demek.
-            print("!! UYARI: parola YOK. Bu ağdaki herkes sayfayı açıp senin OpenAI")
-            print("!! anahtarınla istek atabilir ve okunan fişleri görebilir.")
-            print("!! Parola vermek için:  python arayuz.py --ag --parola gizli-bir-sey")
-        print("!! Windows Güvenlik Duvarı engelliyorsa portu açman gerekir.")
+        # Kimlik doğrulama YOK (kullanıcı kararı): sunucu senin anahtarınla
+        # istek atıyor, yani porta erişebilen herkes kontörünü harcayabilir.
+        # Tek koruma güvenlik duvarı kuralının KAYNAK IP ile kısıtlanması.
+        print("!! Kimlik doğrulama YOK: porta erişebilen herkes fiş okutabilir,")
+        print("!! senin OpenAI anahtarınla istek atabilir ve fişleri görebilir.")
+        print("!! Güvenlik duvarı kuralını KAYNAK IP ile kısıtlayın (-RemoteAddress),")
+        print("!! 'Any' yazmayın. Ayrıntı: KURULUM.md")
     print(f"\nVarsayılan model: {cekirdek.VARSAYILAN_MODEL}")
     print("Kapatmak için Ctrl+C\n")
 

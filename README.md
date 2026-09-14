@@ -85,32 +85,36 @@ sadece tarayıcının gönderdiği veriyi kabul eder.
 #### Aynı ağdaki diğer cihazlardan erişim
 
 ```bash
-python arayuz.py --ag --parola gizli-bir-sey
+python arayuz.py --ag
 ```
 
 Açılışta hem yerel hem ağ adresi yazdırılır (`http://172.21.0.205:8765/` gibi);
 telefon ya da başka bilgisayardan o adrese girilir.
 
-**Parolayı atlamayın.** Sunucu sizin API anahtarınızla istek atıyor: parolasız
-açarsanız ağdaki herkes sayfayı açıp sizin kontörünüzü harcayabilir ve okunan
-fişleri görebilir. `--parola` verilmediğinde araç açılışta bunu uyarır ama
-çalışmayı sürdürür. Parola `FIS_OKUMA_PAROLA` ortam değişkeniyle de verilebilir.
+### ⚠️ Kimlik doğrulama yok
 
-Koruma HTTP Basic ile: tarayıcı kullanıcı adı da sorarsa boş bırakılabilir,
-yalnızca parola alanı doldurulur. Sayfa dışındaki uçlar (`/api/fis`,
-`/api/istem`) da korunur. Bunun **şifreleme olmadığını** bilin: düz HTTP
-üzerinde parola base64'tür, aynı ağı dinleyen biri okuyabilir. Amaç kazara
-erişimi kesmek, düşman bir ağda güvenlik sağlamak değil.
+**Kullanıcı kararı.** Sunucuda kimlik doğrulaması bulunmuyor: porta erişebilen
+herkes sayfayı açabilir, fiş okutabilir, **sizin OpenAI anahtarınızla istek
+atabilir** ve okunan fişleri görebilir.
 
+**Tek koruma güvenlik duvarı kuralıdır ve KAYNAK IP ile kısıtlanmalıdır.**
 Windows Güvenlik Duvarı bağlantıyı engellerse portu açmak gerekir (yönetici
 olarak PowerShell):
 
 ```powershell
-New-NetFirewallRule -DisplayName "Fis Okuyucu" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "Fis Okuyucu" -Direction Inbound -Protocol TCP -LocalPort 8765 -RemoteAddress 172.21.0.50 -Action Allow -Profile Private
 ```
 
-`-Profile Private` bilerek: kuralı yalnızca özel ağlarda geçerli kılar, kafe
-gibi genel ağlarda açmaz. İşiniz bitince kaldırmak için:
+`-RemoteAddress` **atlanmamalı**: `Any` yazmak ağdaki herkese OpenAI
+kontörünüzü açar. Her çağıran makine için ayrı adlandırılmış kural açın,
+kaldırması kolay olur. `-Profile Private` de bilerek: kuralı yalnızca özel
+ağlarda geçerli kılar, kafe gibi genel ağlarda açmaz.
+
+Trafiğin **şifresiz** olduğunu da bilin: fiş görselleri ve masraf verisi düz
+HTTP üzerinde taşınır. Kurum içi ağ dışında kullanılacaksa önüne TLS sonlandıran
+bir ters vekil konmalıdır.
+
+İşiniz bitince kuralı kaldırmak için:
 
 ```powershell
 Remove-NetFirewallRule -DisplayName "Fis Okuyucu"
@@ -568,7 +572,7 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **341 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+gitmez. Şu an **339 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
 katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
 biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
 **çok fişli fotoğrafı bölme** (23 gerçek fotoğrafın profilleriyle — fotoğrafsız
