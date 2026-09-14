@@ -1,0 +1,353 @@
+# Windows Server Kurulum Kılavuzu
+
+Fiş okuma servisini bir sunucuya kurmak için. Servis katmanı **arayüzlerden**
+kurulur; PowerShell yalnızca dosya kopyalama ve paket kurma için kullanılır ve
+**hiçbir mevcut servise dokunmaz**.
+
+> Çağıran sisteme verilecek sözleşme ayrı bir belgede: **[SERVIS.md](SERVIS.md)**
+
+---
+
+## ⚠️ Önce bilinmesi gereken
+
+Serviste **kimlik doğrulama yok** (kullanıcı kararı). Porta erişebilen herkes
+fiş okutabilir, sunucunun OpenAI anahtarıyla istek atabilir ve okunan fişleri
+görebilir.
+
+**Tek koruma güvenlik duvarı kuralıdır ve kaynak IP ile kısıtlanmalıdır.**
+Bölüm 6 bunu anlatıyor; atlanırsa kurulum eksiktir.
+
+Trafik ayrıca **şifresiz**tir (düz HTTP). Kurum içi ağ dışına açılacaksa önüne
+TLS sonlandıran bir ters vekil konmalıdır.
+
+---
+
+## 0. BT'den önceden istenecekler
+
+Kurulum gününde beklemeye düşmemek için önden açılmalı:
+
+| # | istek | neden |
+|---|---|---|
+| 1 | Sunucudan **`api.openai.com:443`** çıkış izni | Servis her fiş için OpenAI'a bağlanıyor. Çıkış filtresi varsa servis hiç çalışmaz. |
+| 2 | Çağıran sistemden sunucuya **gelen** izni, **kaynak IP kısıtlı** | Kimlik doğrulama yok; tek koruma bu. Çağıran makinelerin IP'lerini önden isteyin. |
+| 3 | DNS adı (ör. `fis-servisi.sirket.local`) | IP değişirse çağıran sistem kırılmasın. |
+| 4 | Servis hesabı (ör. `SVC_FisServisi`) | Servisi LocalSystem yerine kısıtlı bir hesapla çalıştırmak için. İsteğe bağlı. |
+
+Ayrıca elinizde olmalı: **OpenAI API anahtarı** ve **`Masraf Listesi.xlsx`**.
+
+---
+
+## 1. Python kurulumu
+
+[python.org](https://www.python.org/downloads/windows/) → **Python 3.13**,
+"Windows installer (64-bit)". Kurulum sihirbazında:
+
+- ☑ **Add python.exe to PATH**
+- "Install Now" yeterli
+
+Doğrulama (normal, yönetici olmayan PowerShell):
+
+```powershell
+python --version
+```
+
+---
+
+## 2. Klasör ve kod
+
+Önerilen konum: **`C:\Services\fis-okuma`**
+
+Kodu bu klasöre kopyalayın (git clone ya da zip açma — ikisi de olur). Klasörde
+şunlar bulunmalı:
+
+```
+C:\Services\fis-okuma\
+├── arayuz.py          ← servis bunu çalıştırıyor
+├── arayuz.html
+├── fis_oku.py
+├── gpt_gorsel.py
+├── masraf.py  ayarlar.py  katalog.py  metin.py
+├── fis_sistem_istemi.txt
+├── fis_kullanici_istemi.txt
+└── data\
+    └── Masraf Listesi.xlsx     ← masraf kataloğu
+```
+
+---
+
+## 3. Bağımlılıklar
+
+**Zorunlu bağımlılık yok.** Araç yalnızca standart kütüphaneyi kullanıyor
+(xlsx okuma dahil). Tek isteğe bağlı paket **Pillow**'dur ve EXIF düzeltme,
+arka plan kırpma ve fotoğrafı fiş fiş bölme için kullanılır.
+
+> **Pillow'u kurun.** Kurulmazsa araç çalışır ama çok fişli fotoğraflarda
+> doğruluk belirgin şekilde düşer: bölme, kırpma ve EXIF düzeltmesi atlanır.
+
+```powershell
+cd C:\Services\fis-okuma
+python -m pip install pillow
+```
+
+Doğrulama:
+
+```powershell
+python -c "import PIL; print(PIL.__version__)"
+```
+
+---
+
+## 4. API anahtarı
+
+`C:\Services\fis-okuma\.env` dosyası oluşturun (Not Defteri ile de olur):
+
+```
+OPENAI_API_KEY=sk-...
+```
+
+Bu dosya `.gitignore`'dadır, depoya girmez. İsterseniz katalog yolunu da
+buradan verebilirsiniz:
+
+```
+MASRAF_KATALOGU=C:\Services\fis-okuma\data\Masraf Listesi.xlsx
+```
+
+---
+
+## 5. Servis sarmalayıcısından ÖNCE elle çalıştırın
+
+**Bu adımı atlamayın.** Servis katmanına geçmeden önce her şeyin çalıştığını
+görmek, sorun çıktığında hangi katmanda olduğunu belli eder. (OCR kurulumunda
+en çok işe yarayan adım buydu.)
+
+```powershell
+cd C:\Services\fis-okuma
+python arayuz.py --servis --ag --port 8000
+```
+
+Başka bir pencerede:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/saglik
+```
+
+Beklenen:
+
+```
+status catalogRows catalogIssues model  concurrencyLimit
+------ ----------- ------------- -----  ----------------
+ok             151             2 gpt-4o                8
+```
+
+`catalogRows` sıfır ya da hata dönüyorsa katalog yolu yanlıştır — servise
+geçmeden düzeltin.
+
+Gerçek bir fişle de deneyin (`test.jpg` sunucuda bir yerde olsun):
+
+```powershell
+$b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\gecici\test.jpg"))
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/fis" -Method Post -TimeoutSec 60 `
+    -ContentType "application/json" `
+    -Body (@{image=$b; expenseType="p"} | ConvertTo-Json)
+```
+
+`receiptCount` ve `receipts` dolu geliyorsa boru hattı çalışıyor demektir.
+Pencereyi **Ctrl+C** ile kapatın.
+
+> `--servis` bayrağı önemli: tarayıcı açmaz (servisin masaüstü yoktur) ve port
+> meşgulse **başka porta kaymaz**. Kaysaydı çağıran sistem 8000'e
+> yapılandırılmışken servis sessizce 8001'e geçer, entegrasyon kırılır ve kimse
+> fark etmezdi.
+
+---
+
+## 6. Windows Service olarak kaydetme — GUI ile
+
+**Bu adım atlanırsa sunucu ilk yeniden başlatmada servis ölür ve entegrasyon
+sessizce çalışmaz olur.** Kurulumun en kritik adımı budur.
+
+`python.exe` doğrudan Windows servisi olamaz; bir sarmalayıcı gerekir.
+
+### Seçenek A — NSSM (önerilen)
+
+[nssm.cc](https://nssm.cc/download) → indirip `nssm.exe`'yi
+`C:\Services\nssm.exe` konumuna koyun (64-bit sürüm: `win64\nssm.exe`).
+
+**Yönetici** olarak bir komut istemi açın ve tek satır yazın — bu komut bir
+**pencere açar**, gerisi arayüzden:
+
+```
+C:\Services\nssm.exe install FisOkumaServisi
+```
+
+> Bu komut yalnızca yeni servisi oluşturur. **Mevcut hiçbir servise
+> dokunmaz**, hiçbirini durdurmaz.
+
+Açılan pencerede:
+
+**Application sekmesi**
+
+| alan | değer |
+|---|---|
+| Path | `C:\Users\...\python.exe` — hangi python olduğunu `where python` ile bulun |
+| Startup directory | `C:\Services\fis-okuma` |
+| Arguments | `arayuz.py --servis --ag --port 8000` |
+
+**Details sekmesi**
+
+| alan | değer |
+|---|---|
+| Display name | `Fiş Okuma Servisi` |
+| Description | `Fiş fotoğrafından masraf kodu üretir` |
+| Startup type | `Automatic` |
+
+**I/O sekmesi** (isteğe bağlı ama önerilir — sorun giderirken çok işe yarar)
+
+| alan | değer |
+|---|---|
+| Output (stdout) | `C:\Services\fis-okuma\log\servis.log` |
+| Error (stderr) | `C:\Services\fis-okuma\log\hata.log` |
+
+`log` klasörünü önceden oluşturun.
+
+**Exit actions sekmesi**
+
+- Restart: `Restart application` — çökerse kendini toparlasın
+- Delay: `5000` ms
+
+Son olarak **Install service** düğmesine basın.
+
+### Seçenek B — Görev Zamanlayıcı (NSSM kurulamıyorsa)
+
+Tamamen arayüzden, ek program gerektirmez. Başlat → **Görev Zamanlayıcı**
+(`taskschd.msc`) → **Görev Oluştur**:
+
+- **Genel:** ad `FisOkumaServisi`; "Kullanıcı oturum açmış olsun veya olmasın
+  çalıştır"; ☑ "En yüksek ayrıcalıklarla çalıştır"
+- **Tetikleyiciler** → Yeni → "Başlangıçta"
+- **Eylemler** → Yeni → Program: `python.exe`'nin tam yolu; Bağımsız
+  değişkenler: `arayuz.py --servis --ag --port 8000`; Başlangıç yeri:
+  `C:\Services\fis-okuma`
+- **Ayarlar:** ☑ "Görev başarısız olursa yeniden başlat" (her 1 dakikada, 3 kez)
+
+> Görev Zamanlayıcı servise göre daha zayıf: çökme toparlaması daha kaba ve
+> `services.msc`'de görünmez. NSSM kurulabiliyorsa A seçeneğini tercih edin.
+
+### Servisi başlatma — `services.msc`
+
+Başlat → **Hizmetler** (`services.msc`) → listede **Fiş Okuma Servisi** →
+sağ tık → **Başlat**.
+
+Durumu "Çalışıyor" olmalı. Başlamıyorsa 9. bölüme bakın.
+
+> `services.msc` bir listedir; yalnızca tıkladığınız servise işlem uygular.
+> Başka bir servisi durdurmaz.
+
+---
+
+## 7. Güvenlik duvarı — GUI ile
+
+Kimlik doğrulama olmadığı için **bu adım zorunludur**.
+
+Başlat → **Gelişmiş Güvenlik Özellikli Windows Defender Güvenlik Duvarı**
+(`wf.msc`) → **Gelen Kuralları** → sağdan **Yeni Kural**:
+
+1. Kural türü: **Bağlantı Noktası**
+2. **TCP**, Belirli yerel bağlantı noktaları: `8000`
+3. **Bağlantıya izin ver**
+4. Profil: **Etki Alanı** ve **Özel** (Genel'i işaretlemeyin)
+5. Ad: `Fis Okuma Servisi 8000 - <cagiran-makine>`
+
+Kural oluştuktan sonra **çift tıklayın** → **Kapsam** sekmesi → "Uzak IP
+adresi" altında **Bu IP adresleri** → çağıran makinelerin IP'lerini ekleyin.
+
+> **"Herhangi bir IP adresi" bırakmayın.** Kimlik doğrulama olmadığı için bu,
+> ağdaki herkese OpenAI kontörünüzü açmak demektir. Her çağıran makine için
+> ayrı adlandırılmış kural açmak, sonradan kaldırmayı kolaylaştırır.
+
+---
+
+## 8. Kurulum doğrulaması
+
+Başka bir makineden (çağıran sistemin makinesi olmalı):
+
+```powershell
+Invoke-RestMethod http://<sunucu>:8000/saglik
+```
+
+Kontrol listesi:
+
+- [ ] `/saglik` `status: ok` ve `catalogRows: 151` dönüyor
+- [ ] Gerçek bir fişle `POST /fis` çalışıyor (bölüm 5'teki komut)
+- [ ] Sunucu **yeniden başlatıldıktan sonra** servis kendiliğinden ayağa
+      kalkıyor — bunu mutlaka deneyin, en sık atlanan adım budur
+- [ ] İzin verilmeyen bir makineden erişim **kapalı**
+- [ ] Log dosyaları yazılıyor (NSSM I/O sekmesi ayarlandıysa)
+
+---
+
+## 9. Sorun giderme
+
+| belirti | bakılacak yer |
+|---|---|
+| Servis başlıyor, hemen duruyor | `log\hata.log`. En sık sebep: `.env` yok ya da `OPENAI_API_KEY` boş |
+| `/saglik` 503, `catalogRows` yok | `data\Masraf Listesi.xlsx` yolu yanlış ya da dosya okunamıyor |
+| Başka makineden erişilemiyor | Güvenlik duvarı kuralının **Kapsam** sekmesindeki IP listesi; ayrıca servisin `--ag` ile çalıştığından emin olun (`--ag` olmadan yalnızca `127.0.0.1` dinler) |
+| İstekler 502 `MODEL_HATASI` | `api.openai.com:443` çıkış izni yok, anahtar geçersiz ya da kota bitmiş |
+| İstekler 503 `MESGUL` | Aynı anda 8'den fazla istek geliyor; çağıran taraf `Retry-After`'a uymalı |
+| Servis "8000 portu meşgul" deyip duruyor | Port başka bir uygulamada. `netstat -ano | findstr :8000` ile bulun ya da başka port verin |
+| Türkçe karakterler bozuk | NSSM Environment sekmesine `PYTHONUTF8=1` ekleyin |
+
+---
+
+## 10. Güncelleme
+
+1. `services.msc` → **Fiş Okuma Servisi** → sağ tık → **Durdur**
+2. Kod dosyalarını yenileriyle değiştirin (`.env` ve `data\` klasörüne
+   dokunmayın)
+3. `python -m pip install pillow --upgrade` (gerekiyorsa)
+4. Bölüm 5'teki elle çalıştırma ve `/saglik` kontrolünü **tekrar yapın**
+5. `services.msc` → **Başlat**
+
+İstem dosyaları (`fis_sistem_istemi.txt`) her istekte diskten okunur; onları
+değiştirmek için servisi yeniden başlatmak gerekmez.
+
+---
+
+## 11. Kurulumdan sonra kalanlar
+
+Bu kılavuz servisi ayağa kaldırır ama şunlar hâlâ eksik:
+
+- **Kimlik doğrulama** — tek koruma güvenlik duvarı kuralı
+- **TLS** — trafik düz HTTP; ters vekil eklenmedi
+- **Maliyet sınırı** — OpenAI hesabında aylık limit tanımlayın
+- **İzleme** — `/saglik` ucunu kurumsal izleme aracına ekletin
+- **Denetim izi** — servis hiçbir şey saklamıyor
+- **Mükerrer koruması** — aynı fiş iki kez gönderilirse iki kez işlenir
+
+---
+
+## 12. OCR kurulumundan taşınan tuzaklar
+
+11 Ağustos 2026'daki OCR servisi kurulumunda çıkanlardan bu projede de geçerli
+olanlar (`PycharmProjects/OCR/KURULUM-WINDOWS.md` §12):
+
+**Katalog yolunda boşluk var.** `Masraf Listesi.xlsx`. PowerShell 5.1 boşluklu
+argümanı ikiye bölebiliyor. NSSM'i GUI'den kullanmak bu sorunu tamamen
+atlatıyor — komut satırı tırnak yapısı devreye girmiyor.
+
+**API anahtarı yer tutucu olarak kalabiliyor.** Servis yanlış anahtarla da
+sorunsuz kaydolur; hata ancak ilk gerçek istekte görülür. Bölüm 5'teki elle
+çalıştırma bunu yakalar.
+
+**Servis sarmalayıcısından önce elle çalıştırın.** Kod/katalog/bağımlılık
+sorunlarını servis katmanının karmaşası olmadan görürsünüz.
+
+**Bağlanma adresi.** Servis `--ag` olmadan yalnızca `127.0.0.1` dinler ve başka
+makineden erişilemez. Ama dikkat: `0.0.0.0` dinleyen bir süreç varken
+`127.0.0.1`'e ikinci bir süreç bağlanabiliyor — iki servis aynı portta
+görünmeden çalışabilir. Kurulumdan sonra `netstat -ano | findstr :8000` ile
+**tek** bir dinleyici olduğunu doğrulayın.
+
+**Kurulumdan sonra sunucuyu yeniden başlatıp deneyin.** Servisin kendiliğinden
+ayağa kalktığını görmeden kurulum bitmiş sayılmaz.

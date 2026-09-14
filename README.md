@@ -23,6 +23,8 @@ olmayan bir masraf kodu uydurması, vergiye giden bir alanda kabul edilemezdi.
 >
 > Servisi **başka bir sistemden çağıracaklar** için sözleşme:
 > **[SERVIS.md](SERVIS.md)** — `POST /fis`, base64 görsel + `expenseType`.
+>
+> Sunucuya **servis olarak kurmak** için: **[KURULUM.md](KURULUM.md)**
 
 ## Kurulum
 
@@ -293,6 +295,7 @@ sabit adlı bir `gorunum` paketi gönderir. Bölünen fotoğrafın parça
 | `test_fis.py` | Test paketi |
 | `test_bolme_profilleri.json` | Bölme kuralının gerileme fikstürü: 23 gerçek fotoğrafın metin profilleri |
 | `SERVIS.md` | Çağıran sistemler için entegrasyon şartnamesi (`POST /fis`) |
+| `KURULUM.md` | Windows Server kurulum kılavuzu (servis, güvenlik duvarı) |
 | `data/Masraf Listesi.xlsx` | Masraf kodu kataloğu (151 satır) |
 
 `katalog.py` ve `metin.py`, OCR projesinden (`PycharmProjects/OCR`) neredeyse
@@ -572,7 +575,7 @@ python test_fis.py
 ```
 
 Ücretsiz: sahte bir sağlayıcıyla bütün akışı denetler, OpenAI'a hiç istek
-gitmez. Şu an **339 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
+gitmez. Şu an **341 kontrol**. Kapsadıkları: Türkçe tarih/sayı ayrıştırma, Excel
 katalog, KDV tutarlılık kontrolü, karma KDV bölme, yapılandırılabilir çıktı
 biçimi, JSON modu ve uyarlama döngüsü, EXIF düzeltmesi, arka plan kırpma,
 **çok fişli fotoğrafı bölme** (23 gerçek fotoğrafın profilleriyle — fotoğrafsız
