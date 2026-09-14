@@ -147,6 +147,28 @@ BOLME_AZAMI_PARCA = 6       # daha fazlası şüpheli; bölme yapılmaz
 BOLME_PAY_ORANI = 0.01      # her parçanın etrafında bırakılan pay
 KUCUK_RESIM_KENARI = 480    # arayüzdeki parça önizlemesinin uzun kenarı (px)
 
+# Uzun bir parça modele KÜÇÜLTÜLEREK gidiyor: OpenAI önce uzun kenarı 2048
+# kutusuna sığdırıyor, sonra kısa kenarı 768'e ölçekliyor. Fiş fiş kesilmiş bir
+# market fişi 3.000-4.000 piksel olduğu için ilk adım devreye giriyor ve detayın
+# yarısına kadarı gidiyor. ÖLÇÜLDÜ (23 fotoğrafın 51 parçası): parçaların modele
+# ulaşan detay oranı ortalama 0,73, en kötü 0,51.
+# Arka planı daha çok kırpmak ÇÖZMÜYOR (ölçüldü: ×1,017, hiçbir parçada %10'u
+# geçmiyor) — kesecek arka plan kalmamış, parça uzun çünkü FİŞ uzun. Çözüm,
+# parçayı boş bir banttan ikiye bölüp iki görsel olarak göndermek.
+UZUN_PARCA_BOL = True       # KAPATMA ANAHTARI: False -> birebir eski parçalar
+UZUN_PARCA_ESIGI = 2800     # uzun kenarı bunu aşan parça ikiye bölünür. ÖLÇÜLDÜ:
+                            # 2048 eşiği 51 parçanın 45'ini keserdi ama kazanç
+                            # ×1,33'e düşüyor; her kesim çift kayıt riski taşıdığı
+                            # için kazancın büyük olduğu yerlerle sınırlı tutuldu.
+UZUN_PARCA_BINDIRME = 0.06  # iki yarının ortak şeridi: kesim bandına denk gelen
+                            # satır iki yarıda da tam görünsün
+UZUN_PARCA_ARAMA = 0.15     # kesim yeri ortadan ±bu kadarlık pencerede aranır
+UZUN_PARCA_MIN_KAZANC = 1.15  # kesim bu kadar detay kazandırmıyorsa kesilmez.
+                            # ÖLÇÜLDÜ: geniş parçada kısa kenar 768 adımına
+                            # takıldığı için kesmek HİÇ kazandırmıyor (gerçek
+                            # vaka: 1482x3399 parça, 0,52 -> 0,52). Kazanç
+                            # sınanmadan kesilirse risk bedavaya alınmış olur.
+
 
 class ApiHatasi(Exception):
     def __init__(self, kod, mesaj):
@@ -488,20 +510,87 @@ def _parca_kutulari(eksen, bloklar, profil, oran, genislik, yukseklik):
     return kutular
 
 
+def _detay_orani(genislik, yukseklik):
+    """OpenAI küçültmesinden sonra kalan detay oranı (1,0 = hiç kayıp yok).
+
+    İki adım var: uzun kenar 2048 kutusuna sığdırılıyor, sonra kısa kenar
+    768'e ölçekleniyor. İkincisi BÜYÜTME ise bilgi eksiltmiyor, o yüzden
+    min(1, ...) ile alınıyor — kayıp yalnızca küçültmede oluyor.
+    """
+    o1 = min(1.0, 2048 / max(genislik, yukseklik))
+    o2 = 768 / min(genislik * o1, yukseklik * o1)
+    return o1 * min(1.0, o2)
+
+
+def _uzun_parcayi_bol(bayt, mime):
+    """Uzun parçayı BOŞ BANTTAN ikiye böler: [(bayt, mime)] ya da iki eleman.
+
+    Kesim yeri, ortadan ±UZUN_PARCA_ARAMA penceresindeki EN BOŞ indis: bir
+    metin satırının ortasından değil, satır arasından kesiliyor (22 gerçek
+    kesim gözle doğrulandı, hepsi 0-5/255 değerli banda düştü). İki yarı
+    UZUN_PARCA_BINDIRME kadar bindiriliyor ki banda denk gelen satır
+    ikisinde de tam görünsün. Şüphede bölmüyor: kazanç eşiğin altındaysa,
+    Pillow yoksa ya da bir şey ters giderse parça olduğu gibi dönüyor.
+    """
+    if not UZUN_PARCA_BOL:
+        return [(bayt, mime)]
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(bayt))
+        im.load()
+        uzun = max(im.size)
+        if uzun <= UZUN_PARCA_ESIGI:
+            return [(bayt, mime)]
+
+        dikey = im.height >= im.width
+        sutunlar, satirlar, oran = _metin_profilleri(im)
+        profil = satirlar if dikey else sutunlar
+        orta = len(profil) // 2
+        pencere = max(1, int(len(profil) * UZUN_PARCA_ARAMA))
+        bas, bit = max(0, orta - pencere), min(len(profil) - 1, orta + pencere)
+        # Eşit boşlukta ortaya en yakını seçiliyor ki yarılar dengeli kalsın.
+        i = min(range(bas, bit + 1), key=lambda k: (profil[k], abs(k - orta)))
+        kesim = int(i / oran)
+        pay = int(uzun * UZUN_PARCA_BINDIRME / 2)
+
+        # Kesim gerçekten kazandırıyor mu? UZUN yarıya göre bakılıyor.
+        uzun_yari = max(kesim + pay, uzun - kesim + pay)
+        yg, yy = (im.width, uzun_yari) if dikey else (uzun_yari, im.height)
+        if _detay_orani(yg, yy) / _detay_orani(*im.size) < UZUN_PARCA_MIN_KAZANC:
+            return [(bayt, mime)]
+
+        kutular = ([(0, 0, im.width, min(im.height, kesim + pay)),
+                    (0, max(0, kesim - pay), im.width, im.height)] if dikey else
+                   [(0, 0, min(im.width, kesim + pay), im.height),
+                    (max(0, kesim - pay), 0, im.width, im.height)])
+        yarimlar = []
+        for kutu in kutular:
+            tampon = io.BytesIO()
+            im.crop(kutu).convert("RGB").save(tampon, "JPEG", quality=95)
+            yarimlar.append((tampon.getvalue(), "image/jpeg"))
+        return yarimlar
+    except Exception:
+        return [(bayt, mime)]
+
+
 def belgelere_bol(bayt, mime):
-    """Görseli belge belge keser. ([(bayt, mime), ...], not) döner.
+    """Görseli belge belge keser. ([(bayt, mime), ...], not, gruplar) döner.
+
+    gruplar[i], i. görselin hangi BELGEYE ait olduğunu söyler (1'den başlar):
+    uzun bir parça ikiye bölündüğünde iki görsel aynı grubu taşır.
 
     Bölme yoksa TEK parça döner ve o parça girdinin KENDİSİDİR, yeniden
     kodlanmaz: tek fişli fotoğraf bölmenin N==1 durumu, ayrı bir eski
-    davranış dalı yok. Şüphede bölünmüyor.
+    davranış dalı yok. Uzun parça bölmesi de o yola HİÇ girmiyor (kullanıcı
+    kararı), böylece tek fişli akış birebir korunuyor. Şüphede bölünmüyor.
     """
     tek = [(bayt, mime)]
     if not BELGE_BOLME:
-        return tek, "bölme kapalı"
+        return tek, "bölme kapalı", [1]
     try:
         from PIL import Image
     except ImportError:
-        return tek, "Pillow yok, bölünmedi"
+        return tek, "Pillow yok, bölünmedi", [1]
 
     try:
         im = Image.open(io.BytesIO(bayt))
@@ -509,21 +598,25 @@ def belgelere_bol(bayt, mime):
         sutunlar, satirlar, oran = _metin_profilleri(im)
         eksen, bloklar, notu = _bolme_ekseni(sutunlar, satirlar)
         if eksen is None:
-            return tek, notu
+            return tek, notu, [1]
 
         profil = sutunlar if eksen == "x" else satirlar
-        parcalar = []
-        for kutu in _parca_kutulari(eksen, bloklar, profil, oran, im.width, im.height):
+        parcalar, gruplar = [], []
+        for no, kutu in enumerate(
+                _parca_kutulari(eksen, bloklar, profil, oran, im.width, im.height), 1):
             tampon = io.BytesIO()
             im.crop(kutu).convert("RGB").save(tampon, "JPEG", quality=95)
             # Tek fişlik parçada kırpma yeniden işe yarıyor; çok fişli karede
             # %92 kuralına takılıyordu. ÖLÇÜLDÜ: dağınık masadaki bir fotoğraf
             # bütün kare olarak hiç kırpılamadı, üç parçası da kırpıldı.
             parca, parca_mime, _ = arka_plani_kirp(tampon.getvalue(), "image/jpeg")
-            parcalar.append((parca, parca_mime))
-        return parcalar, notu
+            # Kırpmadan SONRA: parça hâlâ küçültülerek gidiyorsa ikiye bölünür.
+            for yarim in _uzun_parcayi_bol(parca, parca_mime):
+                parcalar.append(yarim)
+                gruplar.append(no)
+        return parcalar, notu, gruplar
     except Exception as hata:
-        return tek, f"bölünemedi ({hata}), tek parça gönderildi"
+        return tek, f"bölünemedi ({hata}), tek parça gönderildi", [1]
 
 
 def _data_uri(bayt, mime):
@@ -576,7 +669,10 @@ def gorseli_data_uri_yap(yol):
 
 
 def gorsel_parcalari(yol):
-    """Görseli hazırlayıp belge belge böler. ([data_uri, ...], not) döner.
+    """Görseli hazırlayıp belge belge böler. ([data_uri, ...], not, gruplar) döner.
+
+    gruplar[i], i. görselin hangi belgeye ait olduğunu söyler; uzun bir parça
+    ikiye bölündüyse iki görsel aynı grubu taşır.
 
     Bölme yoksa tek elemanlı liste döner ve o eleman gorseli_data_uri_yap(yol)
     ile BİREBİR aynıdır. Parçalar hazır olduğu için sor()'a
@@ -584,11 +680,12 @@ def gorsel_parcalari(yol):
     """
     hazir = _hazirla(yol)
     if hazir is None:
-        return [yol], "link ya da çözülemeyen veri, bölünmedi"
-    parcalar, notu = belgelere_bol(*hazir)
+        return [yol], "link ya da çözülemeyen veri, bölünmedi", [1]
+    parcalar, notu, gruplar = belgelere_bol(*hazir)
     if len(parcalar) > 1:
-        print(f"[bölme] {notu}", file=sys.stderr)
-    return [_data_uri(b, mm) for b, mm in parcalar], notu
+        ek = f", {len(parcalar)} görsel" if len(parcalar) > len(set(gruplar)) else ""
+        print(f"[bölme] {notu}{ek}", file=sys.stderr)
+    return [_data_uri(b, mm) for b, mm in parcalar], notu, gruplar
 
 
 def kucuk_resim(data_uri, kenar=None):

@@ -81,7 +81,7 @@ def oku(gorsel, api_anahtari=None, model=None, tip=None,
     # fotoğrafında bütün kareyle 12 belgenin 4'ü, parçalarla 11'i doğru
     # okundu (bkz. KARARLAR §5d). Tek fişli fotoğrafta tek parça çıkıyor ve
     # istek bölmeden öncekiyle birebir aynı.
-    parcalar, bolme_notu = gpt_gorsel.gorsel_parcalari(gorsel)
+    parcalar, bolme_notu, gruplar = gpt_gorsel.gorsel_parcalari(gorsel)
     cevap = gpt_gorsel.sor(
         api_anahtari=api_anahtari,
         model=model,

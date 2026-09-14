@@ -497,7 +497,7 @@ def test_bolme():
     # 1) ALTIN EŞİTLİK. Tek fişli fotoğraf bölmenin N==1 durumu: çıktısı
     #    bölmesiz boru hattınınkiyle (gorseli_data_uri_yap) BİREBİR aynı olmalı.
     tek = uri(_metinli_gorsel(1200, 1600, (500, 300, 760, 1300)))
-    parcalar, notu = gpt_gorsel.gorsel_parcalari(tek)
+    parcalar, notu, gruplar = gpt_gorsel.gorsel_parcalari(tek)
     kontrol("tek fiş tek parça kalıyor", len(parcalar) == 1, notu)
     kontrol("tek fişte çıktı bölmesiz boru hattıyla birebir aynı",
             parcalar == [gpt_gorsel.gorseli_data_uri_yap(tek)])
@@ -505,7 +505,7 @@ def test_bolme():
     # 2) Yan yana dört fiş. Boyları farklı: parçaların sırası da sınansın.
     dort = uri(_seritli_gorsel([(60, 150, 300, 1450), (360, 150, 600, 1250),
                                 (660, 150, 900, 1050), (960, 150, 1140, 850)]))
-    parcalar, notu = gpt_gorsel.gorsel_parcalari(dort)
+    parcalar, notu, gruplar = gpt_gorsel.gorsel_parcalari(dort)
     boylar = [boyut(p) for p in parcalar]
     kontrol("yan yana dört fiş dört parçaya bölündü", len(parcalar) == 4, notu)
     kontrol("parçalar soldan sağa sırada",
@@ -529,7 +529,7 @@ def test_bolme():
     _, satirlar, _ = gpt_gorsel._metin_profilleri(Image.open(io.BytesIO(b)))
     kontrol("(öncül) satır profili bu fişi gerçekten üç bloğa ayırıyor",
             len(gpt_gorsel._bloklar(satirlar)) == 3, len(gpt_gorsel._bloklar(satirlar)))
-    parcalar, notu = gpt_gorsel.belgelere_bol(b, "image/jpeg")
+    parcalar, notu, gruplar = gpt_gorsel.belgelere_bol(b, "image/jpeg")
     kontrol("boş bantlı tek fiş kırpılmamış karede bölünmedi", len(parcalar) == 1, notu)
     kontrol("bölünmeyen görsel yeniden kodlanmadı", parcalar == [(b, "image/jpeg")])
 
@@ -542,14 +542,14 @@ def test_bolme():
     sutunlar, _, _ = gpt_gorsel._metin_profilleri(Image.open(io.BytesIO(kirpik)))
     kontrol("(öncül) kırpılmış tek fişin sütun profili üç bloğa ayrılıyor",
             len(gpt_gorsel._bloklar(sutunlar)) == 3, len(gpt_gorsel._bloklar(sutunlar)))
-    parcalar, notu = gpt_gorsel.belgelere_bol(kirpik, "image/jpeg")
+    parcalar, notu, gruplar = gpt_gorsel.belgelere_bol(kirpik, "image/jpeg")
     kontrol("tek fiş fiş olamayacak kadar ince sütunlara bölünmedi",
             len(parcalar) == 1 and "ince" in notu, notu)
 
     # 4) Kapatma anahtarı: birebir bölmesiz boru hattı.
     gpt_gorsel.BELGE_BOLME = False
     try:
-        parcalar, notu = gpt_gorsel.gorsel_parcalari(dort)
+        parcalar, notu, gruplar = gpt_gorsel.gorsel_parcalari(dort)
         kontrol("BELGE_BOLME=False iken dört fiş de tek parça, bölmesiz çıktıyla aynı",
                 parcalar == [gpt_gorsel.gorseli_data_uri_yap(dort)] and "kapalı" in notu, notu)
     finally:
@@ -559,18 +559,18 @@ def test_bolme():
     #    kalsaydı (ör. hiç blok bulunamasaydı) test yine geçerdi.
     izgara = _seritli_gorsel([(x, y, x + 200, y + 200)
                               for x in (100, 500, 900) for y in (200, 700, 1200)])
-    parcalar, notu = gpt_gorsel.belgelere_bol(_bayt(izgara), "image/jpeg")
+    parcalar, notu, gruplar = gpt_gorsel.belgelere_bol(_bayt(izgara), "image/jpeg")
     kontrol("iki eksende de bölünebilen ızgara bölünmedi (belirsiz)",
             len(parcalar) == 1 and "belirsiz" in notu, notu)
     # Şeritler kısa tutuldu: uzun olsalar fiş olamayacak kadar ince sayılır
     # ve azami parça kuralı hiç sınanmamış olurdu.
     yedi = _seritli_gorsel([(30 + i * 165, 150, 150 + i * 165, 750) for i in range(7)])
-    parcalar, notu = gpt_gorsel.belgelere_bol(_bayt(yedi), "image/jpeg")
+    parcalar, notu, gruplar = gpt_gorsel.belgelere_bol(_bayt(yedi), "image/jpeg")
     kontrol(f"{gpt_gorsel.BOLME_AZAMI_PARCA} parçadan fazlası bölünmedi",
             len(parcalar) == 1 and "çok fazla" in notu, notu)
 
     # 6) Bozuk veri ve link: çökmeden, dokunulmadan geçmeli.
-    parcalar, notu = gpt_gorsel.belgelere_bol(b"gorsel degil", "image/jpeg")
+    parcalar, notu, gruplar = gpt_gorsel.belgelere_bol(b"gorsel degil", "image/jpeg")
     kontrol("bozuk veri çökmüyor, olduğu gibi dönüyor",
             parcalar == [(b"gorsel degil", "image/jpeg")], notu)
     kontrol("http linki bölünmeden geçer",
@@ -582,7 +582,7 @@ def test_bolme():
         gpt_gorsel.istek_gonder, cagrilar = sahte_saglayici()
         hazirlanan = []
         gpt_gorsel.gorseli_data_uri_yap = lambda y_: hazirlanan.append(y_) or asil_hazir(y_)
-        parcalar, _ = gpt_gorsel.gorsel_parcalari(dort)
+        parcalar, _, _ = gpt_gorsel.gorsel_parcalari(dort)
         gpt_gorsel.sor("k", "gpt-4o", "oku", parcalar, gorseller_hazir=True)
         kontrol("hazır parçalar yeniden işlenmedi", hazirlanan == [], len(hazirlanan))
         kontrol("dört parça tek istekte dört görsel olarak gitti",
@@ -672,6 +672,79 @@ def test_bolme():
                  if "girmeyen" in gpt_gorsel._bolme_ekseni(
                      list(base64.b64decode(f["sutunlar"])),
                      list(base64.b64decode(f["satirlar"])))[2]])
+
+    # 8d) UZUN PARÇAYI İKİYE BÖLME. Parça kesildikten sonra hâlâ küçültülerek
+    #     gidiyorsa (uzun kenar 2048'i aşıyor) boş bir banttan ikiye bölünüyor.
+    #     ÖLÇÜLDÜ (6 fotoğraf, A/B turu): kırılımı kodlanan belge 4/15 -> 11/15,
+    #     uydurma/çift belge 0, yanlış kodlanan kayıt 0 (KARARLAR §5g).
+    def boyu(bayt):
+        return Image.open(io.BytesIO(bayt)).size
+
+    # Ortadan aşağıda GERÇEK bir boş bant olan uzun parça.
+    uzunca = _metinli_gorsel(600, 3400, (40, 40, 560, 3360))
+    ImageDraw.Draw(uzunca).rectangle([40, 1900, 560, 2100], fill=(252, 252, 250))
+    ub = _bayt(uzunca)
+    yarimlar = gpt_gorsel._uzun_parcayi_bol(ub, "image/jpeg")
+    kontrol("uzun parça ikiye bölündü", len(yarimlar) == 2, len(yarimlar))
+    (g1, y1), (g2, y2) = boyu(yarimlar[0][0]), boyu(yarimlar[1][0])
+    kontrol("iki yarı BİNDİRMELİ: boyları toplamı orijinalden büyük, satır düşmüyor",
+            y1 + y2 > 3400 and y1 < 3400 and y2 < 3400, (y1, y2))
+    kontrol("yarıların genişliği değişmedi", g1 == g2 == 600, (g1, g2))
+    # Asıl iddia: kesim bir metin satırının ortasından değil, BOŞ banttan geçiyor.
+    _, satirlar_, oran_ = gpt_gorsel._metin_profilleri(Image.open(io.BytesIO(ub)))
+    kesim_px = y1 - int(3400 * gpt_gorsel.UZUN_PARCA_BINDIRME / 2)
+    # Profil indisi piksele int(i/oran) ile çevriliyor; geri çevirirken
+    # int(px*oran) bir indis kaydırabiliyor, o yüzden px'e düşen indis aranıyor.
+    kesim_i = min((k for k in range(len(satirlar_)) if int(k / oran_) == kesim_px),
+                  key=lambda k: satirlar_[k])
+    orta_ = len(satirlar_) // 2
+    pen_ = max(1, int(len(satirlar_) * gpt_gorsel.UZUN_PARCA_ARAMA))
+    pencere_ = satirlar_[max(0, orta_ - pen_):min(len(satirlar_), orta_ + pen_ + 1)]
+    kontrol("kesim, arama penceresindeki EN BOŞ indise düştü",
+            satirlar_[kesim_i] == min(pencere_), (satirlar_[kesim_i], min(pencere_)))
+    kontrol("kesim metin yoğunluğunun çok altında (satır ortasından geçmiyor)",
+            satirlar_[kesim_i] * 4 < max(pencere_), (satirlar_[kesim_i], max(pencere_)))
+    kontrol("kesim ortayı değil boş bandı takip etti", kesim_px > 1800, kesim_px)
+
+    # Eşiğin altındaki parça kesilmez.
+    kisa = _bayt(_metinli_gorsel(600, 2500, (40, 40, 560, 2460)))
+    kontrol("eşiğin altındaki parça kesilmiyor",
+            gpt_gorsel._uzun_parcayi_bol(kisa, "image/jpeg") == [(kisa, "image/jpeg")])
+
+    # Kazanç sınavı: GENİŞ parçada kısa kenar 768 adımına takıldığı için kesmek
+    # hiç kazandırmıyor (gerçek vaka: 1482x3399 parça, detay 0,52 -> 0,52).
+    kontrol("(öncül) geniş uzun parçada kesim detay kazandırmıyor",
+            gpt_gorsel._detay_orani(1482, 1801) / gpt_gorsel._detay_orani(1482, 3399) < 1.01,
+            (gpt_gorsel._detay_orani(1482, 3399), gpt_gorsel._detay_orani(1482, 1801)))
+    genis = _bayt(_metinli_gorsel(1500, 3400, (40, 40, 1460, 3360)))
+    kontrol("kazandırmayan kesim yapılmıyor",
+            gpt_gorsel._uzun_parcayi_bol(genis, "image/jpeg") == [(genis, "image/jpeg")])
+
+    # Kapatma anahtarı.
+    gpt_gorsel.UZUN_PARCA_BOL = False
+    try:
+        kontrol("UZUN_PARCA_BOL=False iken parça birebir olduğu gibi dönüyor",
+                gpt_gorsel._uzun_parcayi_bol(ub, "image/jpeg") == [(ub, "image/jpeg")])
+    finally:
+        gpt_gorsel.UZUN_PARCA_BOL = True
+
+    # TEK FİŞLİ AKIŞ BİREBİR KORUNUYOR (kullanıcı kararı): uzun da olsa tek
+    # belgeli fotoğraf uzun parça yoluna HİÇ girmiyor, çıktı bölmesiz boru
+    # hattınınkiyle aynı kalıyor.
+    tek_uzun = uri(_seritli_gorsel([(300, 150, 900, 3450)], g=1200, y=3600))
+    parcalar, notu, gruplar = gpt_gorsel.gorsel_parcalari(tek_uzun)
+    kontrol("uzun TEK fiş bölünmüyor, bölmesiz çıktıyla birebir aynı",
+            len(parcalar) == 1 and gruplar == [1]
+            and parcalar == [gpt_gorsel.gorseli_data_uri_yap(tek_uzun)], notu)
+
+    # Uçtan uca: iki uzun fiş -> iki belge, dört görsel, gruplar eşleşiyor.
+    iki_uzun = uri(_seritli_gorsel([(150, 150, 800, 3450), (1000, 150, 1650, 3450)],
+                                   g=1800, y=3600))
+    parcalar, notu, gruplar = gpt_gorsel.gorsel_parcalari(iki_uzun)
+    kontrol("iki uzun fiş dört görsele çıktı, ikisi de kendi belgesinde",
+            len(parcalar) == 4 and gruplar == [1, 1, 2, 2], (len(parcalar), gruplar, notu))
+    kontrol("gruplar görsel sayısıyla aynı uzunlukta ve 1'den artıyor",
+            len(gruplar) == len(parcalar) and sorted(set(gruplar)) == [1, 2], gruplar)
 
     # 9) UÇTAN UCA (fis_oku.oku, sahte sağlayıcı). Çok fişli fotoğraf TEK
     #    istekte parça sayısı kadar görsel olarak gidiyor; tek fişli
