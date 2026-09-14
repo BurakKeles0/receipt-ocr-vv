@@ -220,9 +220,14 @@ class Sunucu(BaseHTTPRequestHandler):
         # Fotoğraf bölündüyse parçaların küçük resimleri de gidiyor: kullanıcı
         # "dört fiş, dört parça" diye bakışta doğrulasın. Yanlış bir kesimi
         # yakalayacak aritmetik bir kapı yok; bu, sessiz hatayı görünür yapıyor.
-        parcalar = [k for k in (cekirdek.kucuk_resim(p) for p in ek["parcalar"]) if k]
+        # Küçük resim üretilemeyen parça eleniyor; grup numarası ONUNLA BİRLİKTE
+        # elenmeli, yoksa kalan resimler yanlış belgeyle etiketlenir.
+        kucukler = [(g, k) for g, k in ((g, cekirdek.kucuk_resim(p))
+                                        for g, p in zip(ek["gruplar"], ek["parcalar"])) if k]
+        parcalar = [k for _, k in kucukler]
         self._json({"fis": sonuc, "gorunum": ek["gorunum"], "ozet": ek["ozet"],
                     "model": ek["model"], "parcalar": parcalar,
+                    "gruplar": [g for g, _ in kucukler],
                     "kullanim": {"prompt_tokens": ek["kullanim"]["giris"],
                                  "completion_tokens": ek["kullanim"]["cikis"]}})
 

@@ -306,7 +306,8 @@ async function gonder() {
     });
     const veri = await cevap.json();
     if (veri.hata) yaz("HATA: " + veri.hata, true);
-    else if (veri.fis) fisYaz(veri.fis, veri.gorunum, veri.ozet, veri.parcalar || []);
+    else if (veri.fis) fisYaz(veri.fis, veri.gorunum, veri.ozet,
+                              veri.parcalar || [], veri.gruplar || []);
     else yaz("Beklenmeyen cevap biçimi.", true);
 
     const sn = ((Date.now() - baslangic) / 1000).toFixed(1);
@@ -327,10 +328,13 @@ async function gonder() {
 /* fis      : yapılandırılabilir çıktı (JSON görünümü ve indirme için)
    gorunum  : sabit adlı kayıtlar (kartları çizmek için) — kullanıcı
               ayarlar.MASRAF_CIKTI_ALANLARI'nı değiştirse de kartlar bozulmaz
-   parcalar : fotoğraf bölündüyse parçaların küçük resimleri (yoksa boş) */
-function fisYaz(fis, gorunum, sayac, parcalar = [], sakla = true) {
+   parcalar : fotoğraf bölündüyse parçaların küçük resimleri (yoksa boş)
+   gruplar  : her parçanın hangi BELGEYE ait olduğu; uzun bir fiş ikiye
+              bölündüyse iki görsel aynı numarayı taşır */
+function fisYaz(fis, gorunum, sayac, parcalar = [], gruplar = [], sakla = true) {
   if (sakla) {
     sonFis = fis; sonGorunum = gorunum; sonOzet = sayac; sonParcalar = parcalar;
+    sonGruplar = gruplar;
     fisDugmeleri(true);
   }
   const kap = document.createElement("div");
@@ -350,17 +354,32 @@ function fisYaz(fis, gorunum, sayac, parcalar = [], sakla = true) {
     serit.className = "parca-serit";
     const bas = document.createElement("div");
     bas.className = "baslik";
-    bas.textContent = `Fotoğraf ${parcalar.length} parçaya bölündü — `
-                    + `her parçada tek bir fiş olmalı`;
+    // Uzun bir fiş ikiye bölündüyse görsel sayısı belge sayısından fazladır;
+    // başlık bunu söylemezse kullanıcı fazladan görseli fazladan fiş sanar.
+    const belgeSayisi = new Set(gruplar).size || parcalar.length;
+    bas.textContent = parcalar.length > belgeSayisi
+      ? `Fotoğraf ${belgeSayisi} belgeye bölündü, ${parcalar.length} görsel `
+        + `gönderildi — aynı belgenin yarıları aynı numarayı taşır`
+      : `Fotoğraf ${parcalar.length} parçaya bölündü — her parçada tek bir fiş olmalı`;
     const resimler = document.createElement("div");
     resimler.className = "resimler";
     parcalar.forEach((p, i) => {
+      // Etiket eksene bağlı olmasın diye "üst/alt" değil sıra numarası:
+      // yan yatık fişlerde kesim yatay değil dikey oluyor.
+      const grup = gruplar[i];
+      const kardes = gruplar.filter((g) => g === grup);
+      const etiket = grup === undefined
+        ? `parça ${i + 1}`
+        : (kardes.length > 1
+            ? `belge ${grup} · ${gruplar.slice(0, i + 1).filter((g) => g === grup).length}`
+              + `/${kardes.length}`
+            : `belge ${grup}`);
       const fig = document.createElement("figure");
       const img = document.createElement("img");
       img.src = p;
-      img.alt = `parça ${i + 1}`;
+      img.alt = etiket;
       const alt = document.createElement("figcaption");
-      alt.textContent = `parça ${i + 1}`;
+      alt.textContent = etiket;
       fig.append(img, alt);
       resimler.append(fig);
     });
@@ -422,6 +441,7 @@ let sonFis = null;          // en son fiş sonucu (yapılandırılabilir çıkt�
 let sonGorunum = null;      // aynı sonucun sabit adlı hâli (kart çizimi)
 let sonOzet = null;         // sabit adlı sayaçlar (fis_sayisi/kod_atanan/uyarilar)
 let sonParcalar = [];       // bölünmüş fotoğrafın parça önizlemeleri
+let sonGruplar = [];        // her önizlemenin hangi belgeye ait olduğu
 
 function gorunumSec(json) {
   if (!sonFis) return;
@@ -431,7 +451,7 @@ function gorunumSec(json) {
     $("sonuc").textContent = JSON.stringify(sonFis, null, 2);
     $("sonuc").classList.remove("hatali");
   } else {
-    fisYaz(sonFis, sonGorunum, sonOzet, sonParcalar, false);
+    fisYaz(sonFis, sonGorunum, sonOzet, sonParcalar, sonGruplar, false);
   }
 }
 

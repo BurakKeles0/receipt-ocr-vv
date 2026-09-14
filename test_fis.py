@@ -975,6 +975,11 @@ def test_arayuz():
                 len(parca) == 4, len(parca))
         kontrol("küçük resimler gerçekten küçük (tam boy geri gönderilmiyor)",
                 parca and all(len(p) < 100_000 for p in parca), [len(p) for p in parca])
+        # Etiketler grup numarasından çiziliyor; küçük resim üretilemeyen parça
+        # elenirken numarası da elenmezse kalan resimler yanlış belgeyi gösterir.
+        kontrol("gruplar küçük resimlerle aynı uzunlukta geldi",
+                len(veri.get("gruplar") or []) == len(parca),
+                (len(veri.get("gruplar") or []), len(parca)))
 
         # /api/istem dosyadaki metni veriyor mu?
         with urllib.request.urlopen(kok + "/api/istem", timeout=10) as c:
