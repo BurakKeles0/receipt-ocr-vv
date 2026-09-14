@@ -369,25 +369,35 @@ def arka_plani_kirp(bayt, mime):
 # Fotoğrafı belge belge bölme (bkz. BELGE_BOLME)
 # ---------------------------------------------------------------------------
 
-def _bloklar(profil):
-    """Profilde masayla ayrılmış metin bloklarını bulur: [(bas, son), ...].
+def _kosular(profil):
+    """Profilde masayla ayrılmış HAM koşular: [(bas, son), ...].
 
-    İndisler profilin, yani küçültülmüş kopyanın ölçeğinde.
+    Kıymık süzgeci (BOLME_MIN_BLOK) uygulanmaz. Süzgeçten düşen koşuların
+    nereye düştüğü de gerekiyor: bkz. _bolme_ekseni'ndeki dışarıda kalan koşu
+    sınavı. İndisler profilin, yani küçültülmüş kopyanın ölçeğinde.
     """
     n = len(profil)
     min_bosluk = max(2, int(n * BOLME_MIN_BOSLUK))
-    min_blok = max(2, int(n * BOLME_MIN_BLOK))
     dolu = [i for i, v in enumerate(profil) if v > BOLME_BOS_ESIGI]
     if not dolu:
         return []
-    bloklar, bas, onceki = [], dolu[0], dolu[0]
+    kosular, bas, onceki = [], dolu[0], dolu[0]
     for i in dolu[1:]:
         if i - onceki > min_bosluk:
-            bloklar.append((bas, onceki))
+            kosular.append((bas, onceki))
             bas = i
         onceki = i
-    bloklar.append((bas, onceki))
-    return [(a, b) for a, b in bloklar if b - a >= min_blok]
+    kosular.append((bas, onceki))
+    return kosular
+
+
+def _bloklar(profil):
+    """Profilde masayla ayrılmış metin bloklarını bulur: [(bas, son), ...].
+
+    Kıymık/gürültü sayılan dar koşular atılır (BOLME_MIN_BLOK).
+    """
+    min_blok = max(2, int(len(profil) * BOLME_MIN_BLOK))
+    return [(a, b) for a, b in _kosular(profil) if b - a >= min_blok]
 
 
 def _bolme_ekseni(sutunlar, satirlar):
@@ -398,7 +408,7 @@ def _bolme_ekseni(sutunlar, satirlar):
     gerçek fotoğrafların profilleriyle, fotoğrafın kendisi ve API parası
     olmadan test ediliyor (test_bolme_profilleri.json).
     """
-    adaylar, inceler = [], []
+    adaylar, inceler, girmeyenler = [], [], []
     for eksen, profil, obur in (("x", sutunlar, satirlar), ("y", satirlar, sutunlar)):
         bloklar = _bloklar(profil)
         if len(bloklar) < 2:
@@ -416,11 +426,34 @@ def _bolme_ekseni(sutunlar, satirlar):
         if min(genislikler) / dik < BOLME_MIN_SERIT_ORANI:
             inceler.append(eksen)           # fiş olamayacak kadar ince parça
             continue
+        # PARÇALARA GİRMEYEN KOŞU. Kıymık süzgeci (BOLME_MIN_BLOK) eksenin
+        # %4'ünden dar koşuları ince parça sınavına hiç ulaştırmadan atıyor ve
+        # atılan koşu hiçbir parçaya girmiyor: parça kutuları blok kenarında
+        # (+pay) bitiyor, boşluğun ortasında BULUŞMUYOR. §5'te "ince bloğu atıp
+        # bölmeye devam etmek" fikri tam bu yüzden reddedilmişti — uzun ince bir
+        # fiş sessizce kaybolur — ama koruma yalnızca süzgeçten GEÇEN bloklara
+        # kurulmuştu. Fiş kalınlığında (BOLME_MIN_SERIT_ORANI) bir koşu
+        # süzgeçten düşüyorsa bölme iptal: bölmeden önceki davranışta bütün kare
+        # gittiği için orada hiçbir şey kaybolmuyor.
+        # ÖLÇÜLDÜ (23 gerçek + 4 sentetik profil, iki eksen): sınav hiçbir
+        # vakada tetiklenmiyor, yani bugünkü kararların hiçbiri değişmiyor.
+        # Bölünen eksenlerde en geniş düşen koşu eşiğin 0,41 katı (dağınık masa;
+        # ikinci sıradaki 0,39, gerisi 0,27 ve altı) — ayrım bıçak sırtı değil.
+        # Düşen koşular gürültü: masadaki leke, kadrajdaki el, kablo.
+        # Kutuyu koşuya kadar UZATMAK da ölçüldü ve reddedildi: dağınık masada
+        # ilk parçayı 1075 piksel büyütüp atılan çöpü (POS cihazı, kablo) geri
+        # alıyordu.
+        dusenler = [k for k in _kosular(profil) if k not in bloklar]
+        if any((b - a) >= BOLME_MIN_SERIT_ORANI * dik for a, b in dusenler):
+            girmeyenler.append(eksen)
+            continue
         adaylar.append((eksen, bloklar))
 
     if not adaylar:
         if inceler:
             return None, [], "fiş olamayacak kadar ince parça çıkıyor, bölünmedi"
+        if girmeyenler:
+            return None, [], "parçalara girmeyen fiş kalınlığında metin var, bölünmedi"
         return None, [], "tek belge"
     if len(adaylar) > 1:
         return None, [], "iki eksende de bölünebiliyor (belirsiz), bölünmedi"

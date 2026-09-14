@@ -638,6 +638,41 @@ def test_bolme():
     kontrol("(18) AXİS parçası tutarların son hanesini içeriyor (eskiden x 791'de bitiyordu)",
             k18[0][2] >= 806, k18[0])
 
+    # 8c) PARÇALARA GİRMEYEN KOŞU. Kıymık süzgeci (BOLME_MIN_BLOK) eksenin
+    #     %4'ünden dar koşuları atıyor ve atılan koşu HİÇBİR parçaya girmiyor:
+    #     kutular blok kenarında (+pay) bitiyor, boşluğun ortasında buluşmuyor.
+    #     Fiş kalınlığındaki (BOLME_MIN_SERIT_ORANI) bir koşu düşerse bölme
+    #     iptal — yoksa uzun ince bir fiş sessizce kaybolurdu (KARARLAR §5).
+    obur = [0] * 65 + [60] * 70 + [0] * 65        # metin bölgesi 70 -> fiş sınırı 7
+    kenarda = [60] * 8 + [0] * 6 + [60] * 31 + [0] * 10 + [60] * 31 + [0] * 114
+    arada = [60] * 31 + [0] * 10 + [60] * 8 + [0] * 10 + [60] * 31 + [0] * 110
+    kontrol("_bloklar, _kosular'ın kıymık süzülmüş hâli",
+            gpt_gorsel._bloklar(kenarda)
+            == [k for k in gpt_gorsel._kosular(kenarda)
+                if k[1] - k[0] >= max(2, int(len(kenarda) * gpt_gorsel.BOLME_MIN_BLOK))],
+            (gpt_gorsel._kosular(kenarda), gpt_gorsel._bloklar(kenarda)))
+    for ad, p in (("kenardaki", kenarda), ("bloklar arasındaki", arada)):
+        kontrol(f"(öncül) {ad} fiş kalınlığında koşu kıymık süzgecine takılıyor",
+                len(gpt_gorsel._kosular(p)) == 3 and len(gpt_gorsel._bloklar(p)) == 2,
+                (gpt_gorsel._kosular(p), gpt_gorsel._bloklar(p)))
+        eksen, _, notu = gpt_gorsel._bolme_ekseni(p, obur)
+        kontrol(f"{ad} koşu fiş kalınlığındaysa bölme iptal", 
+                eksen is None and "girmeyen" in notu, (eksen, notu))
+    # Gürültü (fiş olamayacak kadar ince) bölmeyi ENGELLEMEMELİ: bölünen 17
+    # gerçek eksenin hepsinde düşen koşu var, hepsi leke/el/kablo.
+    for ad, p in (("kenardaki",
+                   [60] * 4 + [0] * 10 + [60] * 31 + [0] * 10 + [60] * 31 + [0] * 114),
+                  ("bloklar arasındaki",
+                   [60] * 31 + [0] * 10 + [60] * 4 + [0] * 10 + [60] * 31 + [0] * 114)):
+        eksen, bl, notu = gpt_gorsel._bolme_ekseni(p, obur)
+        kontrol(f"{ad} koşu gürültü genişliğindeyse bölme sürüyor",
+                eksen == "x" and len(bl) == 2, (eksen, notu))
+    kontrol("yeni sınav gerçek fotoğrafların hiçbirini bölmekten alıkoymuyor",
+            not [f["ad"] for f in fikstur["vakalar"]
+                 if "girmeyen" in gpt_gorsel._bolme_ekseni(
+                     list(base64.b64decode(f["sutunlar"])),
+                     list(base64.b64decode(f["satirlar"])))[2]])
+
     # 9) UÇTAN UCA (fis_oku.oku, sahte sağlayıcı). Çok fişli fotoğraf TEK
     #    istekte parça sayısı kadar görsel olarak gidiyor; tek fişli
     #    fotoğrafın isteği bölmeden öncekiyle birebir aynı.
