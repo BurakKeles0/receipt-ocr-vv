@@ -64,13 +64,7 @@ Başka alan **göndermeyin**. Gönderilirse yok sayılır.
 
 > Base64, veriyi ~%33 büyütür: 4 MB'lık bir fotoğraf ~6 MB'lık gövde eder.
 
-### Kimlik doğrulama
-
-Sunucu `--parola` ile başlatıldıysa **HTTP Basic** gerekir (kullanıcı adı boş
-bırakılabilir, yalnızca parola alanı doldurulur) ve `/saglik` dahil bütün uçlar
-korunur. Parolasız başlatıldıysa başlık göndermeye gerek yoktur.
-
-**Adresi ve parolayı koda gömmeyin, yapılandırmadan okuyun.**
+**Servis adresini koda gömmeyin, yapılandırmadan okuyun.**
 
 ---
 
@@ -407,8 +401,6 @@ GET /saglik
 Yük dengeleyici ve izleme için. Katalog okunamıyorsa `503` + `status: "error"`
 döner. Bu uç **ücretsizdir**, OpenAI'a istek gitmez.
 
-Sunucu `--parola` ile başlatıldıysa bu uç da Basic ister.
-
 ---
 
 ## 7. Kabul kontrol listesi
@@ -431,43 +423,4 @@ Canlıya almadan önce çağıran sistemde doğrulanmalı:
 - [ ] `vatRate`, `date`, `receiptDescription` null gelebiliyor
 - [ ] HEIC görseller JPEG'e çevriliyor
 - [ ] 15 MB üstü görseller küçültülüyor
-- [ ] Servis adresi ve parolası yapılandırmadan okunuyor
-
----
-
-## 8. Bilinmesi gereken sınırlar
-
-Hepsi ölçülmüştür; ayrıntısı `KARARLAR.md`'de.
-
-| sınır | çağıran sistemi nasıl etkiler |
-|---|---|
-| **Belgelerin bir kısmında kod atanamıyor** | Son ölçümde 15 belgenin 11'i kodlandı, 4'ü "Uyarı". **İnceleme kuyruğu tasarlanmalı**; bu akış yoksa fişler kaybolur |
-| **`totalAmount` en güvenilir alan** | 14 fotoğraflık turda 36 belgenin **36'sının** toplamı doğru okundu, uydurma belge çıkmadı |
-| **Karma KDV kırılımı en kırılgan yer** | Kod atanamayan kayıtların çoğu buradan geliyor. Aritmetik üç kapı yanlış kırılımı **koda dönüştürmeden** durduruyor: yanlış kod üretmek yerine "Uyarı" veriliyor |
-| **Katalog eksikleri kodla çözülmez** | `%18` katalogda hiç yok; `%1` 22 kategoriden yalnızca 7'sinde var. "listede yok" / "katalogda yok" sebepleri muhasebeye gider |
-| **`date` güvenilir değil** | Doğrulayacak aritmetik yok. Tarihe dayalı iş kuralı varsa insan kontrolü gerekir |
-| **Aynı fotoğraf her zaman aynı sonucu vermiyor** | Model çıktısı koşudan koşuya değişebiliyor; 15 belgelik ölçümde iki koşu arasında ±2 belge fark görüldü |
-| **Üst üste binen / birbirine değen fişler** | Aynı parçada kalır, düşük çözünürlükte okunur. En güvenilir yol fişleri **ayrı ayrı** ya da aralarında boşluk bırakarak çekmektir |
-| **Yan yatık fişler** | Toplamları doğru okunuyor ama kırılımları belirgin şekilde bozuluyor. Fişleri yazı dik okunacak şekilde dizin |
-| **Fiş modunda tek seferde bir fotoğraf** | İçinde birden çok fiş olabilir, ama bir istekte bir fotoğraf |
-| **Denetim izi yok** | Servis hiçbir şey saklamıyor; kayıt gerekiyorsa çağıran sistem tutmalı |
-| **Mükerrer koruması yok** | Aynı fiş iki kez gönderilirse iki kez işlenir |
-
----
-
-## 9. Sunucu tarafı gereksinimler
-
-Bu bölüm çağıran sistemi ilgilendirmez; servisi kuran içindir.
-
-| | |
-|---|---|
-| Python | 3.13; **zorunlu bağımlılık yok** |
-| İsteğe bağlı | `pillow` — EXIF düzeltme, kırpma ve fiş fiş bölme için. **Kurulması önerilir**; yoksa bu adımlar atlanır ve çok fişli fotoğraflarda doğruluk belirgin düşer |
-| Gerekli dosyalar | `data/Masraf Listesi.xlsx` (masraf kataloğu), `.env` içinde `OPENAI_API_KEY` |
-| Çalıştırma | `python arayuz.py --ag --parola <gizli>` — `--ag` olmadan yalnızca `127.0.0.1` dinler |
-| Giden bağlantı | `api.openai.com:443` (HTTPS) |
-
-> **TLS uyarısı:** servis düz **HTTP** konuşur. Fiş görselleri ve masraf verisi
-> ağ üzerinde şifresiz taşınır. Parola da HTTP Basic olduğu için base64'tür,
-> gizli değildir. Kurum içi ağ dışında kullanılacaksa önüne TLS sonlandıran bir
-> ters vekil (nginx/IIS) konmalıdır.
+- [ ] Servis adresi yapılandırmadan okunuyor
