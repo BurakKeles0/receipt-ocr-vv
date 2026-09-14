@@ -154,6 +154,35 @@ yanlış okunduğuna işaret eder. Ölçüldü (KOTON): kırılım %10→749,99/
 %20→8,00/1,33 ile kusursuzken model belge TOPKDV'sini 68,18 okuyordu ve Kapı 2
 mükemmel bir bölmeyi iptal ediyordu.
 
+### Kapı 3 düşük oranda kör — ve bu tolerans meselesi değil
+
+Kapı 3 parçanın KDV'sini `toplam × oran / (100 + oran)` ile sınıyor,
+toleransı `max(0,50 TL, %5)`. ÇAĞRI vakasında (§5e) model KDV **hariç** sütunu
+alınca (549,32 yerine 554,81 — 5,49 TL hata) Kapı 3 bunu görmedi. Sebep eşiğin
+gevşekliği değil: **aynı hata düşük oranda neredeyse hiç sinyal üretmiyor.**
+Brüt yerine net alındığında Kapı 3'ün göreceği sapma:
+
+| Oran | Modelin verdiği tutar | Kapı 3'ün gördüğü sapma | Tolerans | Yakalar mı |
+|---|---|---|---|---|
+| %1 | 549,32 | **0,05 TL** | 0,50 | hayır |
+| %8 | 513,71 | 3,05 TL | 1,90 | evet |
+| %10 | 504,37 | 4,59 TL | 2,29 | evet |
+| %20 | 462,34 | 15,41 TL | 3,85 | evet |
+
+%1'de tolerans **sıfır** olsa bile yakalanmaz: 0,05 TL, yuvarlama gürültüsünün
+içinde (bir belgenin TOPKDV'si satır satır yuvarlanırken 60 kalemde 0,30 TL
+kayabiliyor, §5b). Yani eşiği sıkmak bu hatayı çözmez, yalnızca sağlam
+bölmeleri reddetmeye başlar.
+
+Önemi: market fişini bölünce **neredeyse her zaman bir %1 parçası çıkıyor**
+(§6), yani kör nokta tam da en sık görülen dilimde.
+
+Bugünkü savunma dolaylı: ÇAĞRI'da hata ancak **kardeş** parça (%20, geriye
+hesaplanmış) Kapı 3'ten düştüğü için yakalandı — o yüzden bir parça düşünce
+bütün bölme iptal ediliyor (`98f32c5`). Model daha temiz bir geriye hesaplama
+yapsaydı üç kapı da geçerdi. Gerçek çözüm aritmetikte değil istemde: dört
+sütunlu tabloyu tarif etmek (§7). Ölçülmeden eşiğe dokunulmayacak (§8).
+
 **Bölme çökerse belge cezalandırılmıyor.** Bölmeden önceki davranışa dönülüp
 karar mevcut mantığa bırakılıyor: gerçekten karma bir belge yine "Uyarı" alıyor,
 tek oranlı ve tutarlı olan kodunu koruyor (güveni "dusuk"a çekilerek). Bu
@@ -667,6 +696,11 @@ Bunların çözümü kodda değil, muhasebenin Excel'i genişletmesinde.
 - Karma fişte olmayan bir KDV dilimi uydurma (MACROCENTER `%8`) — Kapı 1/2
   yakalıyor ama kayıt "Uyarı"ya düşüyor
 - Migros (eski test fişi): tarih 28/02/2023 iken 2023-02-20 okundu
+
+**Kapı 3 %1'de net/brüt sütun karışıklığını göremiyor** — sinyal 0,05 TL,
+yuvarlama gürültüsünün altında (§4). Eşik meselesi değil; savunma, kardeş parça
+düşünce bütün bölmenin iptal edilmesi ve istemdeki dört sütunlu tablo tarifi
+(§7, henüz yapılmadı).
 
 **Kategori seçimi zayıf olabiliyor.** ERGÜNEY (kahve) bir turda `yemek_icecek`,
 başka turda `yurtici_seyahat` seçildi. İkisi de kod üretiyor, yani sessiz bir
