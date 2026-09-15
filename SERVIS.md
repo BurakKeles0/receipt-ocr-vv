@@ -32,10 +32,15 @@ fotoğraf → EXIF düzeltme → arka planı kırpma → fotoğrafı fiş fiş b
 
 ## 2. Uç nokta
 
-```
+```http
 POST http://YRGCWEBSRV1:8001/fis
 Content-Type: application/json; charset=utf-8
 ```
+
+> ℹ️ Yukarıdaki blok **HTTP gösterimidir, komut satırı değildir.** Olduğu gibi
+> PowerShell'e yapıştırırsanız `'POST' is not recognized` hatası alırsınız.
+> Çalıştırılabilir karşılıkları [§5 Kod örnekleri](#5-kod-örnekleri)'nde;
+> Postman kullanıyorsanız method `POST`, Body → **raw** → **JSON**.
 
 | | |
 |---|---|
@@ -459,9 +464,18 @@ curl -s -X POST "$servis/fis" \
 
 ## 6. Sağlık kontrolü
 
-```
+```http
 GET http://YRGCWEBSRV1:8001/saglik
 ```
+
+Bu da HTTP gösterimi. Çalıştırılabilir hâlleri:
+
+| nerede | ne yapılır |
+|---|---|
+| **Tarayıcı** | `http://YRGCWEBSRV1:8001/saglik` adresini adres çubuğuna yapıştırın — GET isteği olduğu için başka bir şey gerekmez |
+| **PowerShell** | `Invoke-RestMethod http://YRGCWEBSRV1:8001/saglik` |
+| **curl** | `curl http://YRGCWEBSRV1:8001/saglik` |
+| **Postman** | Method `GET`, adresi URL kutusuna yapıştırın, Send. Gövde ve başlık gerekmez |
 
 ```json
 {"status":"ok","catalogRows":151,"catalogIssues":2,
