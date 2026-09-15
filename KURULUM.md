@@ -356,7 +356,7 @@ Açılan pencerede:
 | Description | `Fiş fotoğrafından masraf kodu üretir` |
 | Startup type | `Automatic` |
 
-**I/O sekmesi** (isteğe bağlı ama önerilir — sorun giderirken çok işe yarar)
+**I/O sekmesi** (isteğe bağlı ama önerilir)
 
 | alan | değer |
 |---|---|
@@ -364,6 +364,23 @@ Açılan pencerede:
 | Error (stderr) | `C:\Services\fis-okuma\log\hata.log` |
 
 `log` klasörünü önceden oluşturun.
+
+> ### ⚠️ Bu dosyalarda ne var, ne yok
+>
+> Servis **istek başına günlük yazmıyor** (bilerek alınmış karar). Dolayısıyla:
+>
+> | | |
+> |---|---|
+> | `servis.log` | yalnızca **açılış yazısı** — model, eşzamanlılık sınırı, uyarı. Servis ayakta mı, hangi ayarlarla açıldı: bunu söyler. |
+> | `hata.log` | yalnızca servisin **çöktüğü** durumlar (Python hata izi). Başlangıçta `.env` bulunamaması gibi. |
+>
+> **Tek tek isteklerin izi tutulmuyor.** "Şu fiş neden 502 aldı", "bu masraf
+> kodu hangi çağrıdan çıktı" sorularının sunucuda cevabı yok; yanıttaki
+> `X-Request-ID` başlığı da boş gelir. Kayıt gerekiyorsa **çağıran sistem
+> tutmalı**: gönderdiği görseli, aldığı JSON'u ve zamanı.
+>
+> (Referans: OCR servisi bunu yapıyor — `[9b92e0b4e82b] [fis] OK kod=... 3270ms`.
+> Bu serviste bilinçli olarak yok; gerekirse sonradan eklenebilir.)
 
 **Exit actions sekmesi**
 
@@ -437,7 +454,8 @@ Kontrol listesi:
 - [ ] Sunucu **yeniden başlatıldıktan sonra** servis kendiliğinden ayağa
       kalkıyor — bunu mutlaka deneyin, en sık atlanan adım budur
 - [ ] İzin verilmeyen bir makineden erişim **kapalı**
-- [ ] Log dosyaları yazılıyor (NSSM I/O sekmesi ayarlandıysa)
+- [ ] `servis.log` içinde açılış yazısı görünüyor (NSSM I/O ayarlandıysa).
+      **Dosyanın bundan sonra büyümemesi normaldir** — istek günlüğü yok
 
 ---
 
@@ -446,6 +464,7 @@ Kontrol listesi:
 | belirti | bakılacak yer |
 |---|---|
 | Servis başlıyor, hemen duruyor | `log\hata.log`. En sık sebep: `.env` yok ya da `OPENAI_API_KEY` boş |
+| **Tek bir istek hata verdi, sebebini arıyorum** | **Sunucuda iz yok** — istek günlüğü tutulmuyor (bkz. 6. bölüm). Yanıt gövdesindeki `error.code` tek bilgidir; onu çağıran sistemden isteyin. Tekrar üretmek için aynı görselle 5.4'teki komutu elle çalıştırın |
 | `/saglik` 503, `catalogRows` yok | `data\Masraf Listesi.xlsx` yolu yanlış ya da dosya okunamıyor |
 | Başka makineden erişilemiyor | Güvenlik duvarı kuralının **Kapsam** sekmesindeki IP listesi; ayrıca servisin `--host 0.0.0.0` ile çalıştığından emin olun (verilmezse yalnızca `127.0.0.1` dinler) |
 | İstekler 502 `MODEL_HATASI` | `api.openai.com:443` çıkış izni yok, anahtar geçersiz ya da kota bitmiş |
