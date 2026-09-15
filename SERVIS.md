@@ -290,24 +290,42 @@ tekrar denenebilir.
 
 ### 4.1 Zaman aşımı
 
-Aşağıdakiler **canlı sunucuda**, gerçek fiş fotoğraflarıyla ölçüldü
-(`YRGCWEBSRV1:8001`, çağıran başka bir makine):
+**Canlı sunucuda** (`YRGCWEBSRV1:8001`), çağıran başka bir makineden,
+gerçek fiş fotoğraflarıyla ölçüldü:
 
-| fotoğraf | ölçülen |
-|---|---|
-| 2 fişli, 4,0 MB | **15,7 sn** |
-| 2 fişli, 4,7 MB | **16,8 sn** |
-| 3 fişli, 4,1 MB | **21,0 sn** |
-| **Önerilen timeout** | **60 saniye** |
+| fotoğraf | gönderilen görsel | ölçülen | ortalama |
+|---|---|---|---|
+| 2 fişli, 4,0 MB | 3 | 12,3 · 13,8 · 15,7 sn | **13,9 sn** |
+| 3 fişli, 4,1 MB | 7 | 21,0 sn | **21,0 sn** |
+| | | **Önerilen timeout** | **60 saniye** |
 
-Süreyi fotoğraftaki **fiş sayısı** belirliyor: her fiş ayrı bir görsel olarak
-gidiyor, süre kabaca onunla birlikte artıyor. Sürenin neredeyse tamamı OpenAI
-çağrısıdır; sunucunun işlemcisi boşta bekler.
+#### Süreyi ne belirliyor
 
-> **60 sn'den kısa ayarlamayın.** Yukarıdaki en yavaş ölçüm 21 sn ve bunlar
-> 2–3 fişli fotoğraflar. Daha kalabalık bir fotoğraf daha uzun sürer; üstelik
-> zaman aşımı sizin tarafınızda kopsa bile **istek sunucuda işlenmeye devam
-> eder** ve ücreti tahakkuk eder (bkz. §4.3).
+**MB değil, fotoğraftaki fiş sayısı.** Yukarıdaki iki fotoğraf neredeyse aynı
+boyutta (4,0 ve 4,1 MB) ama süreleri 1,5 kat farklı. Sebebi şu: servis
+fotoğrafı fiş fiş kesip **her parçayı ayrı görsel olarak** tek bir istekte
+gönderiyor. İkincisi 7 görsele bölündü, birincisi 3'e.
+
+Sürenin neredeyse tamamı OpenAI çağrısıdır. Ölçüldü: görselleri hazırlayıp
+kesme işi sunucuda **~1,3 saniye**, yani toplamın onda birinden azı. Sunucunun
+işlemcisi kalan sürede boşta bekler — daha güçlü donanım bu süreyi kısaltmaz.
+
+#### ⚠️ Aynı istek her seferinde aynı sürmez
+
+Yukarıdaki `12,3 · 13,8 · 15,7` üç ölçüm **aynı fotoğrafın** arka arkaya
+gönderilmiş hâli. Aradaki **3,4 saniyelik** fark OpenAI'ın kendi
+değişkenliğidir; bizim tarafımızda değişen bir şey yok.
+
+Bunun çağıran taraf için iki sonucu var:
+
+1. **Tek ölçüme bakıp timeout ayarlamayın.** "Bende 12 saniye sürüyordu"
+   diyip 15 sn'ye çekerseniz, aynı fiş bir sonraki sefer zaman aşımına düşer.
+2. **60 sn'den kısa ayarlamayın.** En yavaş ölçüm 21 sn ve bunlar 2–3 fişli
+   fotoğraflar; daha kalabalık bir fotoğraf daha uzun sürer.
+
+> Zaman aşımı **sizin tarafınızda** kopsa bile istek sunucuda işlenmeye devam
+> eder ve ücreti tahakkuk eder. Kopan bir isteği yeniden göndermek aynı fişi
+> iki kez işletir — bkz. §4.3.
 
 ### 4.2 Eşzamanlılık
 
