@@ -13,10 +13,11 @@ Kod nasıl çalışıyor sorusunun cevabı [README.md](README.md)'de. Bu dosya
 
 İki ayrı çalışma kopyası var, çakışmasınlar diye:
 
-| Klasör | Dal | Ne için |
-|---|---|---|
-| `C:\Users\Burak.keles\fis_okuma` | `main` | Kararlı sürüm |
-| `C:\Users\Burak.keles\fis_okuma_deneme` | `deneme` | Karma KDV ve sonrası |
+| Klasör | Dal | Ne için | Port |
+|---|---|---|---|
+| `C:\Users\Burak.keles\fis_okuma` | `main` | Kararlı sürüm | 8765 |
+| `C:\Users\Burak.keles\fis_okuma_deneme` | `deneme` | Karma KDV ve sonrası | 8790 |
+| `C:\Users\Burak.keles\fis_okuma_soluk` | `soluk-satir` | AXİS'in soluk satırı (§7) | 8795 |
 
 `git worktree` ile ayrıldılar. Ayrı klasör şart: tek klasörde dal değiştirince
 çalışan sunucunun belleğindeki Python ile diskten okuduğu HTML farklı sürüm
@@ -37,7 +38,11 @@ Ardından ikinci tur (14 yeni fotoğraf, §5e) ve iki düzeltme: `98f32c5` Kapı
 bölme iptali, `47aa05e` kesim çizgisinin gerçek masaya taşınması. Ardından
 `83c522c`: kıymık süzgecinin sessiz kayıp açığı (§5f). En son uzun parça
 bölmesi (§5g): `bb25b6e` motor, `ff38434` bağlantı + istem, `2d5740d` arayüz.
-Son olarak istem düzeltmeleri (§5h): `653506e`.
+Son olarak istem düzeltmeleri (§5h): `653506e`. Ardından servis turu (§9):
+`6ae5584`'ten `715b9f7`'ye 15 commit.
+
+**`main` artık `deneme`'ye eşit değil**: birleştirme `9e8a772`'de yapıldı, ondan
+sonraki 12 commit yalnızca `deneme`'de ve **hiçbiri push edilmedi**.
 `c38cfbe`'ye kadar push edildi; sonrası **henüz push edilmedi**. `main`'e
 birleştirilmedi (§7).
 
@@ -883,6 +888,11 @@ yuvarlama gürültüsünün altında (§4). Eşik meselesi değil; savunma, kard
 düşünce bütün bölmenin iptal edilmesi ve istemdeki dört sütunlu tablo tarifi
 (§7, henüz yapılmadı).
 
+**Servis tarafının bilinen eksikleri** (§9): kimlik doğrulama yok (tek koruma
+güvenlik duvarı + kaynak IP), TLS yok (düz HTTP), mükerrer koruması yok (aynı
+fiş iki kez gönderilirse iki kez işlenir ve iki kez ücret ödenir), denetim izi
+yok (servis hiçbir şey saklamıyor).
+
 **Kategori seçimi zayıf olabiliyor.** ERGÜNEY (kahve) bir turda `yemek_icecek`,
 başka turda `yurtici_seyahat` seçildi. İkisi de kod üretiyor, yani sessiz bir
 hata — `hasWarning` false kalıyor.
@@ -931,6 +941,28 @@ depoya girmiyor.
 - Karma bölme çok fişli fotoğrafta kırılgan (MACROCENTER, §6) — ayrı iş.
 - `Image.getdata()` Pillow 14'te (2027-10) kalkıyor; kırpma ve bölme profili
   onu kullanıyor (`get_flattened_data`'ya geçilmeli).
+
+### Servis kurulumu (§9)
+
+- **Cevap bekliyor:** eski OCR servisi (8000) ile yenisi birlikte mi çalışacak,
+  yoksa yenisi yerini mi alacak? İkisi birden açık kalırsa aynı fiş iki sistemde
+  iki farklı masraf kaydı üretebilir.
+- **12 commit push edilmedi**, `main` `9e8a772`'de kaldı. Sunucuya depodan
+  çekilecekse önce push ve birleştirme gerekir.
+- `soluk-satir` dalı `6ae5584`'te; iş başlarken `deneme`'nin üstüne alınmalı.
+
+### Sektör taramasından çıkan seçenekler (§9)
+
+Ölçülmediler, sıraya girmeye aday:
+
+- **Kaskat: kapı çökerse güçlü modele yükselt.** Tetiğimiz zaten var (üç
+  aritmetik kapı); para yalnızca çöken fotoğrafta harcanır. Planı yazıldı,
+  kullanıcı onaylamadı, dosyası duruyor.
+- **Satıcı → kategori tutarlılığı.** Kalan tek sessiz yanlış kod sınıfını
+  görünür yapar; API parası gerektirmez, tamamen yerel.
+- **Çift fiş tespiti.** Araç durumsuz; yerel bir kayıt defteri gerektirir.
+- **Structured Outputs (`json_schema` strict).** `fis_sema.json` zaten yazılmış
+  ve kullanılmıyor; §5b'deki bozuk tür/null sınıfını kaynağında bitirir.
 
 ### Kullanıcıya sorulacaklar
 
@@ -999,3 +1031,138 @@ depoya girmiyor.
   yaptığını değil ne yapacağını sandığımı yazmak en kolay hata.
 - **Parça sınırları sayıyla değil kenarla doğrulanıyor.** İkinci turda sayılar
   14'te 11 doğruydu; kenarlar tek tek ölçülünce üç kesim çıktı.
+- **Arayüz için doğru olan, servis için yanlış olabilir.** Hataları 200 ile
+  döndürmek tarayıcıda sorun değil, çağıran sistemde sözleşme ihlali. Aynı
+  boru hattının iki farklı kabuğa ihtiyacı oldu (§9).
+- **Belgeyi koda karşı denetle.** SERVIS.md yazılırken her sayı koda
+  bakılarak doğrulandı; iki hata çıktı (%8 eksik, BMP fazla) ve biri çağıranı
+  sonsuz yeniden denemeye sokacaktı.
+- **Bir kolaylık, başka bağlamda tehlike olabilir.** Meşgul portta boş porta
+  kaymak elde iyi; serviste sessiz entegrasyon kırılması demek.
+
+---
+
+## 9. Araçtan servise
+
+Bu tur doğrulukla ilgili değil: araç bir sunucuya **servis** olarak kuruluyor,
+başka bir sistem ona istek atacak. Kullanıcının cümlesi belirleyiciydi:
+*"ui istemiyorum, servis istek atacak ve JSON formatında cevap dönecek, her şey
+otomatik."*
+
+### Arayüz üretime kurulmuyor — `servis.py` kuruluyor
+
+Önce `arayuz.py`'ye bir `/fis` ucu eklemiştim; yanlıştı. Arayüz ucu tarayıcı
+için tasarlanmış ve çağıran bir SİSTEM için üç yeri bozuk:
+
+- hataları **HTTP 200** ile döndürüyor (istemci durum koduna göre yeniden
+  deneme kararı veremez),
+- cevapta **megabaytlarca küçük resim** taşıyor,
+- yalnızca `data:` önekli görsel kabul ediyor.
+
+`servis.py` ayrı bir dosya: HTML yok, tarayıcı yok, `/api/*` yok. Yalnızca
+`POST /fis` ve `GET /saglik`; yanlış yol `404 YOL_YOK` alıyor. `arayuz.py`
+servis eklenmeden önceki hâline döndürüldü ve **sunucuya kopyalanmıyor** —
+elle deneme aracı olarak kaldı.
+
+Aynı boru hattını (`fis_oku.oku`) kullanıyorlar; ayrılan tek şey HTTP kabuğu.
+
+### Sözleşme kararları
+
+| Karar | Neden |
+|---|---|
+| Gerçek HTTP kodları + makine okunur `code` | Çağıran, yeniden deneme kararını koda göre verecek: 4xx düzeltilmeden gönderilmemeli, 5xx geçici |
+| Cevap **kayıt LİSTESİ** | Bir fotoğrafta birden fazla fiş olabilir, karma KDV'li fiş birkaç kayda bölünür. OCR servisi tek kayıt döndürüyordu; bu fark SERVIS.md'nin en başına yazıldı |
+| `expenseCode` asla `null` değil, `"Uyarı"` | §2'deki karar burada da geçerli; çağıranın en kritik kontrolü bu |
+| Eşzamanlılık 8, aşılırsa kuyruk yok, `503 + Retry-After` | Bekleyen istek OpenAI tarafında da sıra beklerdi; çağıranın geri çekilmesi daha iyi |
+| Görsel biçimi **bayt imzasından** | Pillow isteğe bağlı, ona güvenilemez; uzantı da yalan söyleyebilir |
+| BMP ve HEIC **tanınıyor ama desteklenmiyor** | Tanımasak BMP biçim kontrolünden geçer, OpenAI reddeder ve çağıran **502 MODEL_HATASI** alırdı — sözleşmede "tekrar denenebilir" yazan kod. Asla başarılı olmayacak bir isteği tekrar tekrar denerdi. Şimdi `415` ve mesaj biçimin adını söylüyor |
+| Servis kipinde port **kaymıyor** | Elde kullanımda boş porta kaymak kolaylık; serviste tehlike — çağıran 8001'e yapılandırılmışken servis sessizce 8002'ye geçerse entegrasyon kırılır ve kimse fark etmez |
+
+### Kimlik doğrulama kaldırıldı — kullanıcı kararı
+
+`--parola`, `FIS_OKUMA_PAROLA` ve HTTP Basic kaldırıldı. Sonucu açık: porta
+erişebilen herkes fiş okutabilir ve sunucunun OpenAI anahtarıyla istek atabilir.
+**Tek koruma güvenlik duvarı kuralının KAYNAK IP ile kısıtlanmasıdır**; bu,
+KURULUM.md'de zorunlu adım olarak işaretlendi ve açılış uyarısı da söylüyor.
+
+`_yetkili()` bilerek duruyor (artık hep `True`): bütün GET ve POST yolları
+oradan geçiyor, koruma geri istenirse tek yerden eklenir.
+
+### Port 8001 — OCR servisiyle çakışma
+
+Şirkette **zaten çalışan bir fiş servisi var**: OCR projesi, `YRGCWEBSRV1`
+(172.16.1.50), **port 8000**, Windows servisi `FisServisi`, ucu da **`POST /fis`**.
+
+Çakışma yalnızca portta değil: ikisinin de ucu aynı ve ikisi de "fiş servisi"
+diye anılıyor. Çağıran yanlışlıkla eskisine bağlanırsa **hata almaz**, sessizce
+farklı biçimde cevap alır (tek kayıt / kayıt listesi). Bu yüzden üçü birden
+ayrıştırıldı: port **8001**, servis adı `FisOkumaV2`, ayrı güvenlik duvarı
+kuralı adı.
+
+**Açık soru (kullanıcıya):** ikisi birlikte mi çalışacak, yoksa yenisi
+eskisinin yerini mi alacak? İkisi birden açık kalırsa aynı fiş iki sistemde iki
+farklı masraf kaydı üretebilir.
+
+### Kurulum arayüzlerden
+
+Kullanıcı kararı: *"gui üzerinden kuralım, PowerShell'le yapıp aktif olan
+servisleri kapatmak istemiyorum."* KURULUM.md buna göre yazıldı — NSSM'in kendi
+penceresi (tek komut onu açıyor), başlatma `services.msc`, güvenlik duvarı
+`wf.msc`. PowerShell yalnızca dosya kopyalama ve `pip install pillow` için ve
+hiçbir servise dokunmuyor; belge bunu açıkça söylüyor.
+
+Kılavuz OCR'in runbook'undan besleniyor (`PycharmProjects/OCR/KURULUM-WINDOWS.md`),
+özellikle §12 "gerçek kurulumda çıkanlar": servis sarmalayıcısından önce elle
+çalıştırma, bağlanma adresi, katalog yolundaki boşluk, yer tutucu API anahtarı.
+Bağımlılık bölümü ise çok kısaldı — OCR'de sabitlenmiş fastapi/uvicorn/numpy/
+opencv vardı, burada zorunlu bağımlılık yok.
+
+### Yazarken çıkan iki hata
+
+**Gövdeyi okumadan 404 dönmek bağlantıyı bozuyor.** Windows okunmamış veri
+varken soket kapanınca RST atıyor; yanlış yola 6 MB'lık istek atan çağıran,
+temiz bir 404 yerine `WinError 10053` görüyordu. Gövde artık okunup atılıyor.
+413'te okumuyoruz (40 MB'ı reddetmek için okumak anlamsız), orada
+`Connection: close` gönderiliyor.
+
+**`/saglik` katalog satırını 5 gösteriyordu.** `Katalog` bir namedtuple;
+`len()` alan sayısını sayıyordu. Doğrusu `len(kat.satirlar)` — 151.
+
+Belgeyi koda karşı denetlerken de iki şey çıktı: `vatRate` listesinde **%8**
+eksikti ve desteklenen biçimlere **BMP** yazmıştım (OpenAI kabul etmiyor).
+
+### `receiptDescription` alanı
+
+Kullanıcı isteği: çıktıda fişin kendisini anlatan bir alan olsun, okunabiliyorsa
+fiş numarası ve kısaca ne gideri olduğu yazsın, **alan dolmazsa uygulama
+çökmesin**.
+
+Model iki ham alan veriyor (`fis_no`, `gider_ozeti`); metni **Python
+birleştiriyor** — masraf kodunu ve `sira`yı modele bırakmama kararının aynısı.
+`_fis_aciklamasi` her iki alanı tip kontrolünden geçiriyor: eksik, `null`, boş,
+yanlış tipte (liste/sözlük/bool) ya da aşırı uzun değerlerin hepsinde ya güvenli
+bir metin ya `None` dönüyor, hiçbir durumda istisna atmıyor. Alan `null` olduğunda
+kaydın geri kalanı etkilenmiyor. Bedeli fiş başına ~20 çıkış tokenı.
+
+`expenseDescription` ile karıştırılmasın diye ayrı ad: o masraf **kodunu**,
+bu **belgeyi** anlatıyor.
+
+### Araştırma: sektörde ne yapılıyor
+
+Kullanıcı sorusuyla bir tur tarama yapıldı. Elenenler ve sebepleri:
+
+| Fikir | Neden elendi |
+|---|---|
+| Karekod okuyup tutarı kaynağından almak | GİB karekod zorunluluğu **ÖKC'nin bastığı bilgi fişini kapsamıyor**. Gerçek fişe bakıldı (MACROCENTER e-Arşiv bilgi fişi): yalnızca fatura sıra numarasını taşıyan 1D barkod var, tutar yok |
+| n-örnekli oylama (self-consistency) | `VARSAYILAN_SICAKLIK = 0`, örnekler arası çeşitlilik yok |
+| logprobs tabanlı alan güveni | Kalibrasyon verisi ister; bizim aritmetik kapılarımız zaten daha sert sinyal |
+
+Sırada duranlar (§7'ye taşındı): kaskat (kapı çökerse güçlü modele yükselt),
+satıcı → kategori tutarlılığı, çift fiş tespiti, Structured Outputs.
+
+### Kullanıcının reddettiği plan
+
+Kaskat için tam bir plan yazıldı ve **kullanıcı onaylamadı**; onun yerine istem
+düzeltmeleri seçildi (§5h). Plan dosyası duruyor, istenirse oradan devam edilir.
+Kaskatın değerli yanı kaydedildi: yükseltme tetiği olarak **üç aritmetik kapı**
+zaten elimizde — çoğu sistem bunun için güven eşiği uydurmak zorunda.
