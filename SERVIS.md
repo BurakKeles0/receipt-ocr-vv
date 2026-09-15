@@ -33,9 +33,51 @@ fotoğraf → EXIF düzeltme → arka planı kırpma → fotoğrafı fiş fiş b
 ## 2. Uç nokta
 
 ```
-POST http://<sunucu>:<port>/fis
+POST http://YRGCWEBSRV1:8001/fis
 Content-Type: application/json; charset=utf-8
 ```
+
+| | |
+|---|---|
+| Sunucu | `YRGCWEBSRV1` |
+| IP | `172.16.1.50` |
+| **Port** | **8001** |
+| Protokol | HTTP (TLS yok) |
+| Durum | Çalışıyor — Windows servisi `FisOkumaV2`, otomatik başlangıç |
+
+### 🔴 Aynı sunucuda 8000'de BAŞKA bir fiş servisi var
+
+Entegrasyonda yapılabilecek en pahalı hata bu. İki servis **aynı makinede** ve
+ucun adı ikisinde de aynı: `POST /fis`. Ayıran tek şey **port numarası**.
+
+| | `:8000` — eski OCR servisi | `:8001` — **bu servis** |
+|---|---|---|
+| Yanıt | **tek kayıt** | **kayıt listesi** (`receipts`) |
+| Fotoğraftaki fiş sayısı | yalnızca biri okunur | **hepsi** okunur |
+| Karma KDV'li fiş | tek `"Uyarı"` | oranlarına **bölünür** |
+| Üst alanlar | yok | `receiptCount`, `recordCount`, `codedCount`, `warnings` |
+
+Yanlış porta bağlanırsanız **hata almazsınız**: 8000 de geçerli JSON döner.
+Ayrıştırıcınız `receipts` alanını bulamaz ve fiş sessizce kayıtsız kalır; ya da
+`receipts` bekleyen kod boş liste görüp "fiş okunamadı" sanır. İkisi de sessiz
+veri kaybıdır — bu belgedeki tek en önemli uyarı budur.
+
+**Doğru serviste olduğunuzu ücretsiz doğrulama:**
+
+```powershell
+Invoke-RestMethod http://YRGCWEBSRV1:8001/saglik
+```
+
+`model` alanına bakın — tek satırda ayrılırlar:
+
+| dönen `model` | hangi servis |
+|---|---|
+| `gpt-4o` | ✅ **bu servis** (8001) |
+| `openai_uyumlu:gpt-4o` | ❌ eski OCR servisi (8000) |
+
+Yapısal bir fark daha var: 8000 bir FastAPI uygulaması, `GET /docs` sayfası
+açılır. Bu servis **yalnızca** `POST /fis` ve `GET /saglik` tanır; başka her yol
+`404 YOL_YOK` döner. `GET /docs` 404 veriyorsa doğru yerdesiniz.
 
 ### İstek gövdesi
 
@@ -248,14 +290,24 @@ tekrar denenebilir.
 
 ### 4.1 Zaman aşımı
 
-| | |
+Aşağıdakiler **canlı sunucuda**, gerçek fiş fotoğraflarıyla ölçüldü
+(`YRGCWEBSRV1:8001`, çağıran başka bir makine):
+
+| fotoğraf | ölçülen |
 |---|---|
-| Tek fişli fotoğraf | **6 – 9 sn** |
-| Çok fişli fotoğraf | **7 – 13 sn** |
+| 2 fişli, 4,0 MB | **15,7 sn** |
+| 2 fişli, 4,7 MB | **16,8 sn** |
+| 3 fişli, 4,1 MB | **21,0 sn** |
 | **Önerilen timeout** | **60 saniye** |
 
-Süreyi fotoğraftaki fiş sayısı belirliyor: her fiş ayrı bir görsel olarak
-gidiyor. 60 sn geniş bir pay; daha kısa ayarlamayın.
+Süreyi fotoğraftaki **fiş sayısı** belirliyor: her fiş ayrı bir görsel olarak
+gidiyor, süre kabaca onunla birlikte artıyor. Sürenin neredeyse tamamı OpenAI
+çağrısıdır; sunucunun işlemcisi boşta bekler.
+
+> **60 sn'den kısa ayarlamayın.** Yukarıdaki en yavaş ölçüm 21 sn ve bunlar
+> 2–3 fişli fotoğraflar. Daha kalabalık bir fotoğraf daha uzun sürer; üstelik
+> zaman aşımı sizin tarafınızda kopsa bile **istek sunucuda işlenmeye devam
+> eder** ve ücreti tahakkuk eder (bkz. §4.3).
 
 ### 4.2 Eşzamanlılık
 
@@ -390,7 +442,7 @@ curl -s -X POST "$servis/fis" \
 ## 6. Sağlık kontrolü
 
 ```
-GET /saglik
+GET http://YRGCWEBSRV1:8001/saglik
 ```
 
 ```json
@@ -424,3 +476,5 @@ Canlıya almadan önce çağıran sistemde doğrulanmalı:
 - [ ] HEIC ve BMP görseller JPEG'e çevriliyor
 - [ ] 15 MB üstü görseller küçültülüyor
 - [ ] Servis adresi yapılandırmadan okunuyor
+- [ ] **Adres 8001'e bakıyor, 8000'e değil** — `/saglik` `model` alanı
+      `gpt-4o` dönüyor (`openai_uyumlu:gpt-4o` dönüyorsa yanlış servis)
