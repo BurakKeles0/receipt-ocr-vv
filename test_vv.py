@@ -16,17 +16,24 @@ Requirements under test (derived from README/ayarlar.py and Turkish VAT law):
       otherwise no expense code is assigned.
   R5  Only VAT rates valid after 2023-07-10 (0, 1, 10, 20; Presidential Decree 7346) get a code.
   R6  Unknown category / missing catalogue row -> fallback 'diger_giderler' with a warning.
-  R7  Mixed-VAT split is accepted only if Gate 1 (sum of parts == total, ±0.05 TL inclusive)
-      and Gate 2 (sum of part VAT == total VAT, ±0.10 TL inclusive) hold; Gate 2 is waived
-      when every part is self-consistent and Gate 1 holds on a multi-part receipt.
+  R7  Mixed-VAT split: no part may be negative; Gate 1 (sum of parts == document total,
+      ±0.05 TL inclusive) and Gate 2 (sum of part VAT == document VAT, ±0.10 TL inclusive)
+      must hold. A gate whose document value could not be read is skipped. Gate 2 is waived
+      (with a warning) when Gate 1 held, there is more than one part and every part's read
+      VAT matches its own rate.
+      Observation: a skipped Gate 1 produces a warning, a skipped Gate 2 does not (TC-DT-02
+      vs TC-DT-04) — reported, not asserted as a defect.
   R8  Service input validation: image type from magic bytes, expense type P/Y.
+  R9  Settings documented for .env (OPENAI_BASE_URL, OPENAI_MODEL) take effect.
 """
 
 import datetime
+import json
 
 import pytest
 
 import ayarlar
+import gpt_gorsel
 import katalog
 import masraf
 import metin
@@ -176,6 +183,7 @@ def test_unknown_category_falls_back(kat):                  # TC-CF-01 EP
 def test_missing_catalogue_row_falls_back(kat):             # TC-CF-02 EP
     h = receipt(kat, "yakit", 110, None, 10)                # fuel has only 20 % in catalogue
     assert (h["kod"], h["kategori"], h["guven"]) == ("P.001.0016.10", "diger_giderler", "dusuk")
+    assert any("diger_giderler' denendi" in u for u in h["uyarilar"])
 
 
 def test_missing_catalogue_row_without_fallback(kat):       # TC-CF-03 EP (split parts)
@@ -184,31 +192,44 @@ def test_missing_catalogue_row_without_fallback(kat):       # TC-CF-03 EP (split
 
 
 # ---------------------------------------------------------------- R7 decision table
-# C1 negative part | C2 total known | C3 Gate1 holds | C4 VAT known | C5 Gate2 holds | C6 parts self-consistent & >1
-@pytest.mark.parametrize("parts, total, vat, ok, warn", [
+# Conditions: C1 a part is negative | C2 document total read | C3 Gate 1 holds |
+#             C4 document VAT read  | C5 Gate 2 holds | C6a >1 part | C6b every part's read VAT fits its rate
+# 'compared' = the (expected, got) pair the function returns; it identifies which check decided.
+@pytest.mark.parametrize("parts, total, vat, ok, warn, compared", [
     pytest.param([part(1, 100.0, 0.99), part(20, -5.0, None)], 95.0, None, False, "eksi",
-                 id="TC-DT-01 C1=Y -> reject"),
+                 (95.0, 95.0), id="TC-DT-01 C1=Y -> reject"),
+    pytest.param([part(0, 0.0, 0.0), part(20, 120.0, 20.0)], 120.0, 20.0, True, None,
+                 (120.0, 120.0), id="TC-DT-02b C1 boundary: 0.00 part is not negative -> accept"),
     pytest.param(MIGROS, None, None, True, "okunamadı",
-                 id="TC-DT-02 C2=N C4=N -> accept+warn"),
-    pytest.param(MIGROS, 490.04, 43.10, False, "Bölme yapılmadı",
-                 id="TC-DT-03 C3=N -> reject"),
+                 (None, 489.04), id="TC-DT-02 C2=N C4=N -> accept+warn"),
+    pytest.param(MIGROS, None, 43.10, True, "okunamadı",
+                 (None, 489.04), id="TC-DT-03b C2=N C5=Y -> accept+warn"),
+    pytest.param(MIGROS, 490.04, 43.10, False, "Parçaların toplamı",
+                 (490.04, 489.04), id="TC-DT-03 C3=N -> reject at Gate 1"),
     pytest.param(MIGROS, 489.04, None, True, None,
-                 id="TC-DT-04 C3=Y C4=N -> accept"),
+                 (489.04, 489.04), id="TC-DT-04 C3=Y C4=N -> accept (no warning)"),
     pytest.param(MIGROS, 489.04, 43.10, True, None,
-                 id="TC-DT-05 C3=Y C5=Y -> accept"),
+                 (489.04, 489.04), id="TC-DT-05 C3=Y C5=Y -> accept"),
     pytest.param(KOTON, 757.99, 68.18, True, "TOPKDV yanlış okunmuş",
-                 id="TC-DT-06 C5=N C6=Y -> accept+warn (KOTON)"),
-    pytest.param([part(10, 749.99, 68.18)], 749.99, 60.00, False, "Bölme yapılmadı",
-                 id="TC-DT-07 C5=N single-part -> reject"),
-    pytest.param(DERIVED, 150.00, 9.82, False, "Bölme yapılmadı",
-                 id="TC-DT-08 C5=N derived-VAT -> reject"),
-    pytest.param(KOTON, None, 60.00, False, "Bölme yapılmadı",
-                 id="TC-DT-09 C2=N C5=N -> reject (exception needs Gate1)"),
+                 (757.99, 757.99), id="TC-DT-06 C5=N C6a=Y C6b=Y -> accept+warn (KOTON)"),
+    # part VAT 67.00 vs expected 68.18: off by 1.18, inside max(0.50, 5 % = 3.41)
+    pytest.param([part(10, 749.99, 67.00), part(20, 8.00, 1.33)], 757.99, 75.00, True,
+                 "TOPKDV yanlış okunmuş", (757.99, 757.99),
+                 id="TC-DT-06b C6b uses the 5 % rule, not the 0.50 TL floor -> accept+warn"),
+    pytest.param([part(10, 749.99, 68.18)], 749.99, 60.00, False, "KDV toplamı",
+                 (60.00, 68.18), id="TC-DT-07 C5=N C6a=N -> reject at Gate 2"),
+    pytest.param([part(10, 749.99, 60.00), part(20, 8.00, 1.33)], 757.99, 69.51, False,
+                 "KDV toplamı", (69.51, 61.33), id="TC-DT-08 C5=N C6b=N (read VAT off rate) -> reject"),
+    pytest.param(DERIVED, 150.00, 9.82, False, "KDV toplamı",
+                 (9.82, 9.32), id="TC-DT-08b C5=N C6b=N (derived VAT) -> reject"),
+    pytest.param(KOTON, None, 60.00, False, "KDV toplamı",
+                 (60.00, 69.51), id="TC-DT-09 C2=N C5=N -> reject (waiver needs Gate 1)"),
 ])
-def test_split_decision_table(parts, total, vat, ok, warn):
-    gecerli, uyarilar, sebep, _, _ = masraf.kirilim_dogrula(parts, total, vat)
+def test_split_decision_table(parts, total, vat, ok, warn, compared):
+    gecerli, uyarilar, sebep, beklenen, gelen = masraf.kirilim_dogrula(parts, total, vat)
     assert gecerli is ok
     assert (sebep is None) is ok
+    assert (beklenen, gelen) == compared
     if warn is None:
         assert uyarilar == []
     else:
@@ -218,13 +239,18 @@ def test_split_decision_table(parts, total, vat, ok, warn):
 # ---------------------------------------------------------------- R7 boundaries
 @pytest.mark.parametrize("total, ok", [
     pytest.param(489.08, True, id="TC-G1-01 BVA +0.04"),
-    pytest.param(489.09, True, id="TC-G1-02 BVA +0.05 (bound)"),
+    pytest.param(489.09, True, id="TC-G1-02 BVA +0.05 nominal (float diff 0.04999...)"),
     pytest.param(489.10, False, id="TC-G1-03 BVA +0.06"),
     pytest.param(489.00, True, id="TC-G1-04 BVA -0.04"),
     pytest.param(488.98, False, id="TC-G1-05 BVA -0.06"),
 ])
 def test_gate1_total_tolerance(total, ok):
     assert masraf.kirilim_dogrula(MIGROS, total, None)[0] is ok
+
+
+def test_gate1_exact_boundary():                             # TC-G1-10 BVA float diff == 0.05
+    assert abs(0.11 - 0.16) == 0.05                          # precondition: truly on the bound
+    assert masraf.kirilim_dogrula([part(1, 0.11, 0.0)], 0.16, None)[0] is True
 
 
 @pytest.mark.parametrize("parts, total", [
@@ -301,3 +327,28 @@ def test_image_type(data, expected):
 ])
 def test_expense_type(value, expected):
     assert servis.masraf_tipi(value) == expected
+
+
+# ---------------------------------------------------------------- R9 configuration
+@pytest.mark.xfail(strict=True, reason=(
+    "F-04: gpt_gorsel reads OPENAI_BASE_URL into API_TABANI at import time, but main() of "
+    "fis_oku/servis/arayuz loads .env only afterwards. A base URL (e.g. OpenRouter) written "
+    "to .env, as README suggests, is silently ignored and requests go to api.openai.com. "
+    "Workaround: set the variable in the shell before starting. Kept as a finding."))
+def test_F04_env_base_url_takes_effect(monkeypatch):        # TC-CFG-01
+    urls = []
+
+    class Reply:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return json.dumps({"data": []}).encode()
+
+    def fake_urlopen(req, timeout=None):
+        urls.append(req.full_url)
+        return Reply()
+
+    # What env_dosyasini_yukle() does with a .env line, after the module was imported:
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+    monkeypatch.setattr(gpt_gorsel.urllib.request, "urlopen", fake_urlopen)
+    gpt_gorsel.istek_gonder("/models", "test-key")
+    assert urls == ["https://openrouter.ai/api/v1/models"]
