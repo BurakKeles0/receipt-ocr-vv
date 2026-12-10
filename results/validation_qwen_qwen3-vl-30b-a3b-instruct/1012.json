@@ -1,0 +1,49 @@
+{
+  "output": {
+    "receiptCount": 2,
+    "recordCount": 2,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 245.0,
+        "docVat": 22.27,
+        "date": "2023-10-15",
+        "total": 245.0,
+        "vat": 22.27,
+        "rate": 10,
+        "code": "P.007.0001.10",
+        "category": "yurtici_seyahat",
+        "description": "Yurtiçi Seyahat / Bilet %10",
+        "supplier": "KAYA TURİSTİK TESİSLERİ TİTREYENGÖL OTELÇİLİK A.Ş."
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 245.0,
+        "docVat": null,
+        "date": "2023-10-15",
+        "total": 245.0,
+        "vat": null,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "diger_giderler",
+        "description": "KDV oranı okunamadı",
+        "supplier": "KAYA TURİSTİK TESİSLERİ TİTREYENGÖL OTELÇİLİK A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "total": 245.0,
+    "vat": 22.27,
+    "date": "2023-10-15",
+    "per_rate": {
+      "10": 245.0
+    }
+  },
+  "split": "5 parçaya bölündü",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

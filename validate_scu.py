@@ -56,7 +56,8 @@ def out_dir_for(prefix, model):
 DATA = Path(__file__).resolve().parent / "data" / "scu_receipts"
 # OpenRouter list prices per 1M tokens, read on 2026-12-10 (cached-input discount ignored).
 PRICES = {"openai/gpt-4o": (2.50, 10.00), "qwen/qwen2.5-vl-72b-instruct": (0.80, 1.00),
-          "qwen/qwen3-vl-235b-a22b-instruct": (0.21, 1.90)}
+          "qwen/qwen3-vl-235b-a22b-instruct": (0.21, 1.90),
+          "qwen/qwen3-vl-30b-a3b-instruct": (0.15, 0.60)}
 FIELDS = [("index", "sira"), ("part", "parca"), ("docTotal", "belge_toplam"),
           ("docVat", "belge_kdv"), ("date", "tarih"), ("total", "toplam"), ("vat", "kdv"),
           ("rate", "oran"), ("code", "kod"), ("category", "kategori"),

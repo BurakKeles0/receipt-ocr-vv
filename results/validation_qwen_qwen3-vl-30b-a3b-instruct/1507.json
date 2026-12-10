@@ -1,0 +1,35 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 269.9,
+        "docVat": 24.54,
+        "date": "2023-07-12",
+        "total": 269.9,
+        "vat": 24.54,
+        "rate": 10,
+        "code": "P.001.0014.10",
+        "category": "saglik",
+        "description": "Sağlık  %10",
+        "supplier": "BALCI ECZANESİ"
+      }
+    ]
+  },
+  "truth": {
+    "total": 269.9,
+    "vat": 24.54,
+    "date": "2023-07-12",
+    "per_rate": {
+      "10": 269.9
+    }
+  },
+  "split": "tek belge",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

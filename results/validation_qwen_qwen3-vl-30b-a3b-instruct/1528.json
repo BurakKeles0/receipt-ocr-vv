@@ -1,0 +1,36 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 160.05,
+        "docVat": 16.62,
+        "date": "2023-09-23",
+        "total": 160.05,
+        "vat": 16.62,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "Belge KDV oranlarına bölünemedi: %20 parçasının KDV'si oranına uymuyor (13.36 TL beklenirken 15.82 TL). Model okuyamadığı dilimi toplamdan hesaplamış olabilir",
+        "supplier": "TK TARIM KREDİ PAZ.VE MAR.A.Ş"
+      }
+    ]
+  },
+  "truth": {
+    "total": 160.05,
+    "vat": 1.62,
+    "date": "2023-09-23",
+    "per_rate": {
+      "1": 159.8,
+      "20": 0.25
+    }
+  },
+  "split": "7 parça çok fazla, bölünmedi",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

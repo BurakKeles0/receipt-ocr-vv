@@ -1,0 +1,35 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 100.0,
+        "docVat": 18.0,
+        "date": "2023-09-21",
+        "total": 100.0,
+        "vat": 18.0,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yakit",
+        "description": "Fişteki %18 KDV oranı masraf listesinde yok",
+        "supplier": "TA-NE PETROL SAN. TİC. LTD. ŞTİ"
+      }
+    ]
+  },
+  "truth": {
+    "total": 100.0,
+    "vat": 16.67,
+    "date": "2023-09-21",
+    "per_rate": {
+      "20": 100.0
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

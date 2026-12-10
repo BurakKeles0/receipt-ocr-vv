@@ -1,0 +1,35 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 60.0,
+        "docVat": 12.0,
+        "date": "2023-09-21",
+        "total": 60.0,
+        "vat": 12.0,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "otopark",
+        "description": "KDV tutarı orana uymuyor (%20 için 10.0 TL beklenirken fişte 12.0 TL yazıyor); fişte birden fazla KDV oranı olabilir",
+        "supplier": "S.S. ERCİYES KÜLTÜR VE EĞİTİM KOOPERATİFİ"
+      }
+    ]
+  },
+  "truth": {
+    "total": 20.0,
+    "vat": 3.33,
+    "date": "2023-09-21",
+    "per_rate": {
+      "20": 20.0
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

@@ -1,0 +1,50 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 2,
+    "codedCount": 2,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 260.23,
+        "docVat": 23.63,
+        "date": "2023-07-10",
+        "total": 259.98,
+        "vat": 23.64,
+        "rate": 10,
+        "code": "P.001.0011.10",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %10",
+        "supplier": "LCW - WAIKIKI"
+      },
+      {
+        "index": 1,
+        "part": 2,
+        "docTotal": 260.23,
+        "docVat": 23.63,
+        "date": "2023-07-10",
+        "total": 0.25,
+        "vat": 0.04,
+        "rate": 20,
+        "code": "P.005.0001.20",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %20",
+        "supplier": "LCW - WAIKIKI"
+      }
+    ]
+  },
+  "truth": {
+    "total": 260.23,
+    "vat": 23.67,
+    "date": "2023-07-10",
+    "per_rate": {
+      "10": 259.98,
+      "20": 0.25
+    }
+  },
+  "split": "tek belge",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

@@ -1,0 +1,36 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 182.5,
+        "docVat": 27.67,
+        "date": "2023-09-10",
+        "total": 182.5,
+        "vat": 27.67,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "Belge KDV oranlarına bölünemedi: parçaların toplamı 182.5 TL olmalıyken 200.0 TL çıktı. Bir kalem atlanmış veya iki kez sayılmış olabilir",
+        "supplier": "GRATIS TC VE DIS TICARET A.S."
+      }
+    ]
+  },
+  "truth": {
+    "total": 182.5,
+    "vat": 27.67,
+    "date": "2023-09-10",
+    "per_rate": {
+      "20": 165.0,
+      "1": 17.5
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

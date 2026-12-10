@@ -1,0 +1,37 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 281.31,
+        "docVat": 23.71,
+        "date": "2023-10-02",
+        "total": 281.31,
+        "vat": 23.71,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "Belge KDV oranlarına bölünemedi: parçaların toplamı 281.31 TL olmalıyken 294.13 TL çıktı. Bir kalem atlanmış veya iki kez sayılmış olabilir",
+        "supplier": "BİZİM GIDA TAR.ORM.URN.TEKS.TEM. NAK.DAY.TUK.ML.PAZ.INS.TAAH.SAN.TIC.A.S. ERENKÖY MAH. TALAS BULVARI"
+      }
+    ]
+  },
+  "truth": {
+    "total": 281.31,
+    "vat": 6.41,
+    "date": "2023-10-02",
+    "per_rate": {
+      "1": 237.01,
+      "20": 0.5,
+      "10": 43.8
+    }
+  },
+  "split": "tek belge",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

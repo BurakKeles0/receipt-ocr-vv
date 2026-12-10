@@ -1,0 +1,35 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 166.85,
+        "docVat": 15.17,
+        "date": "2023-10-10",
+        "total": 166.85,
+        "vat": 15.17,
+        "rate": 10,
+        "code": "P.001.0014.10",
+        "category": "saglik",
+        "description": "Sağlık  %10",
+        "supplier": "ECZ. HASAN BALCI"
+      }
+    ]
+  },
+  "truth": {
+    "total": 166.85,
+    "vat": 15.17,
+    "date": "2023-10-10",
+    "per_rate": {
+      "10": 166.85
+    }
+  },
+  "split": "tek belge",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

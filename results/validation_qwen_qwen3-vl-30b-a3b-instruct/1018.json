@@ -1,0 +1,35 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 321.0,
+        "docVat": 53.5,
+        "date": "2023-12-16",
+        "total": 321.0,
+        "vat": 53.5,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "magaza_malzeme",
+        "description": "Fişteki %18 KDV oranı masraf listesinde yok",
+        "supplier": "BARUTCU HIRDAVAT VE EV GEREÇLER SANAYİ. TİCARET. LİMİTED ŞİRKETİ"
+      }
+    ]
+  },
+  "truth": {
+    "total": 321.0,
+    "vat": 53.5,
+    "date": "2023-12-16",
+    "per_rate": {
+      "20": 321.0
+    }
+  },
+  "split": "6 parçaya bölündü",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

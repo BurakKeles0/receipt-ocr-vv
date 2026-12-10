@@ -1,0 +1,49 @@
+{
+  "output": {
+    "receiptCount": 2,
+    "recordCount": 2,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 55.0,
+        "docVat": 5.0,
+        "date": "2023-08-13",
+        "total": 55.0,
+        "vat": 5.0,
+        "rate": 10,
+        "code": "P.001.0011.10",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %10",
+        "supplier": "PİDEM RESTAURANT"
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 55.0,
+        "docVat": null,
+        "date": "2023-08-13",
+        "total": 55.0,
+        "vat": null,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "diger_giderler",
+        "description": "KDV oranı okunamadı",
+        "supplier": "Garanti BBVA"
+      }
+    ]
+  },
+  "truth": {
+    "total": 55.0,
+    "vat": 5.0,
+    "date": "2023-08-13",
+    "per_rate": {
+      "10": 55.0
+    }
+  },
+  "split": "2 parçaya bölündü",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}

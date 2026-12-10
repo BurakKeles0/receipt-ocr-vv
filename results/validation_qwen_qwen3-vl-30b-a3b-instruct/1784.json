@@ -1,0 +1,36 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 245.5,
+        "docVat": 22.32,
+        "date": "2023-11-29",
+        "total": 245.5,
+        "vat": 22.32,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "Belge KDV oranlarına bölünemedi: parçaların toplamı 22.32 TL olmalıyken 23.85 TL çıktı. Bir kalem atlanmış veya iki kez sayılmış olabilir",
+        "supplier": "MIGROS TICARET A.S."
+      }
+    ]
+  },
+  "truth": {
+    "total": 145.64,
+    "vat": 2.58,
+    "date": "2023-11-29",
+    "per_rate": {
+      "20": 7.25,
+      "1": 138.39
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-30b-a3b-instruct",
+  "provider": "DeepInfra"
+}
