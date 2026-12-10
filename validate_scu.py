@@ -4,7 +4,7 @@ PAID: every receipt is one API call.
 
     python validate_scu.py                          # all receipts in data/scu_receipts
     python validate_scu.py --ids 1000 1528          # a subset
-    python validate_scu.py --model qwen/qwen2.5-vl-72b-instruct
+    python validate_scu.py --model qwen/qwen3-vl-235b-a22b-instruct
 
 Uses OpenRouter by default. OPENAI_BASE_URL is set here, before gpt_gorsel is imported,
 because a value in .env would be ignored (finding F-04). The key comes from .env.
@@ -32,7 +32,8 @@ import gpt_gorsel   # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data" / "scu_receipts"
 # OpenRouter list prices per 1M tokens, read on 2026-12-10 (cached-input discount ignored).
-PRICES = {"openai/gpt-4o": (2.50, 10.00), "qwen/qwen2.5-vl-72b-instruct": (0.80, 1.00)}
+PRICES = {"openai/gpt-4o": (2.50, 10.00), "qwen/qwen2.5-vl-72b-instruct": (0.80, 1.00),
+          "qwen/qwen3-vl-235b-a22b-instruct": (0.21, 1.90)}
 FIELDS = [("index", "sira"), ("part", "parca"), ("docTotal", "belge_toplam"),
           ("docVat", "belge_kdv"), ("date", "tarih"), ("total", "toplam"), ("vat", "kdv"),
           ("rate", "oran"), ("code", "kod"), ("category", "kategori"),

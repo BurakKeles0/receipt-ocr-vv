@@ -1,3 +1,7 @@
-# Zorunlu bagimlilik yok; asagidaki sadece EXIF donusu duzeltmesi icin.
+# Arac icin zorunlu bagimlilik yok; pillow yalnizca EXIF/kirpma/bolme icin.
 # Kurulu degilse arac calisir, tek seferlik uyari verir.
 pillow>=10.0
+
+# V&V calismasi (test_vv.py, coverage olcumu)
+pytest>=8.0
+coverage>=7.0

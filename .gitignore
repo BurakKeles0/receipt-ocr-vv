@@ -15,3 +15,7 @@ venv/
 *.b64.txt
 sonuc*.json
 fisler_*.json
+
+# Test kapsami
+.coverage
+htmlcov/

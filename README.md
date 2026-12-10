@@ -594,6 +594,33 @@ ekleyebilirsiniz.
 
 ---
 
+## V&V çalışması (SEN4013)
+
+Kurulum (Python 3.11+, proje klasöründe):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+| Komut | Ne yapar | Ücret |
+|---|---|---|
+| `.venv\Scripts\python test_fis.py` | Projenin regresyon paketi (345 kontrol) | yok |
+| `.venv\Scripts\python -m pytest -v` | `test_vv.py`: ID'li test case'ler (EP, BVA, karar tablosu). 6 `xfail` bilerek düşer: bulgular F-01, F-02, F-04, gerekçeleri testte yazılı | yok |
+| `.venv\Scripts\python -m coverage run --branch --source=. --omit=".venv/*,test_*.py,validate_scu.py" test_fis.py` ardından `... coverage run --append ... -m pytest` ve `... coverage report` | Branch coverage (doğrulama betiği hariç) | yok |
+| `.venv\Scripts\python validate_scu.py` | 25 gerçek fişi modelle okuyup etiketlerle karşılaştırır (`--model`, `--ids` seçilebilir) | var |
+
+`validate_scu.py` varsayılan olarak OpenRouter'a gider; `.env` içine yalnızca
+`OPENAI_API_KEY=sk-or-...` yazmak yeterli. Başka bir adres için
+`OPENAI_BASE_URL`'i `.env`'e değil kabuğa yazın (`$env:OPENAI_BASE_URL = "..."`):
+`.env`'deki adres yok sayılıyor (bulgu F-04).
+
+- Doğrulama verisi: `data/scu_receipts/` — SCU-CENG Turkish Receipt Dataset'ten
+  25 fiş (MIT); seçim kuralları klasörün README'sinde.
+- Sonuçlar: `results/validation_<model>/` — fiş başına ham çıktı + `summary.json`.
+
+---
+
 ## Bilinen sınırlar / yapılmayanlar
 
 - **Görsel küçültülmüyor.** Fotoğraf tam çözünürlükte gider; yalnızca EXIF
