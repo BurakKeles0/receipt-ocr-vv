@@ -1,0 +1,26 @@
+id,expense_group,date,vat_rates,total_amount,total_tax,item_count,company
+1000,otopark,06-11-2023,20,70.00,11.67,1,Hanedan Grup Otom.İnş
+1011,yemek,14-10-2023,10,132.00,12.00,1,Colambia Coffee
+1012,yemek,15-10-2023,10,245.00,22.27,3,Kaya Turistik Tesisleri
+1018,diger,16-12-2023,20,321.00,53.50,1,Barutcu Hırdavat Ve Ev Gereçler
+1020,kirtasiye,17-12-2023,10,82.00,7.45,1,Emre Kitap Evi Kitap Kırtasiye
+1023,yemek,18-12-2023,1,220.00,2.18,1,Şahin Pastanesi
+1504,giyim,10-07-2023,10,329.99,30.00,1,Lcw - Waıkıkı
+1505,giyim,10-07-2023,10/20,260.23,23.67,3,Lcw-Waikiki
+1507,saglik,12-07-2023,10,269.90,24.54,1,Balcı Eczanesi
+1511,market,22-07-2023,1,567.50,5.62,1,Kelkit Gross
+1513,market,05-08-2023,1,21.66,0.21,1,Bim Birleşik Mağazalar A.Ş.
+1519,kirtasiye,15-09-2023,0,170.00,0.00,1,İlk Adım Kırtasiye
+1520,saglik,14-09-2023,10,43.00,3.91,1,Balcı Eczanesi
+1525,yakit,21-09-2023,20,100.00,16.67,1,Ta-Ne Petrol San. Tic. Ltd. Şti
+1526,otopark,21-09-2023,20,20.00,3.33,1,S.S.Erciyes Kültür Ve Eğitim
+1528,market,23-09-2023,1/20,160.05,1.62,2,Tk Tarım Kredi Paz.Ve Mar.A.Ş
+1534,saglik,10-10-2023,10,166.85,15.17,1,Balcı Eczanesi
+1564,yakit,04-12-2023,20,1160.27,193.38,1,Şen-Yıl Petrol Ürünleri Turizm
+1625,market,03-08-2023,10/20,68.75,6.27,3,A101 Yenı Magazacılık A.Ş.
+1628,market,08-08-2023,1/10/20,73.25,5.54,4,Bim Birleşik Mağazalar A.Ş.
+1642,yakit,12-08-2023,20,344.29,57.38,1,Timuçin Petrol
+1645,yemek,13-08-2023,10,55.00,5.00,1,Pidem Restaurant
+1699,diger,10-09-2023,1/20,182.50,27.67,5,Gratis İç Ve Dış Ticaret A.Ş.
+1720,market,02-10-2023,1/10/20,281.31,6.41,13,Bizim Gıda Tar.Orm.Urn.Teks.Tem
+1784,market,29-11-2023,1/20,145.64,2.58,4,Migros Ticaret A.S.
