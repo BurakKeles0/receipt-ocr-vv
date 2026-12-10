@@ -20,6 +20,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -29,6 +30,28 @@ os.environ.setdefault("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
 import ayarlar      # noqa: E402
 import fis_oku      # noqa: E402
 import gpt_gorsel   # noqa: E402
+
+# OpenRouter names the provider that served each call in the response ("provider").
+# fis_oku does not pass it on, so record it here without touching the system under test.
+LAST_PROVIDER = {"name": None}
+_sor = gpt_gorsel.sor
+
+
+def _sor_recording(*a, **kw):
+    reply = _sor(*a, **kw)
+    LAST_PROVIDER["name"] = reply.get("provider")
+    return reply
+
+
+gpt_gorsel.sor = _sor_recording
+
+
+def price(model):
+    return PRICES.get(model.split(":")[0], (0, 0))      # ":nitro" etc. route, same list price
+
+
+def out_dir_for(prefix, model):
+    return Path(__file__).resolve().parent / "results" / f"{prefix}_{re.sub(r'[^A-Za-z0-9._-]', '_', model)}"
 
 DATA = Path(__file__).resolve().parent / "data" / "scu_receipts"
 # OpenRouter list prices per 1M tokens, read on 2026-12-10 (cached-input discount ignored).
@@ -89,7 +112,7 @@ def main():
     key = gpt_gorsel.api_anahtarini_al()
     ids = arg.ids or sorted(p.stem for p in (DATA / "labels").glob("*.json"))
     manifest = {r["id"]: r for r in csv.DictReader(open(DATA / "manifest.csv", encoding="utf-8"))}
-    out_dir = Path(__file__).resolve().parent / "results" / f"validation_{arg.model.replace('/', '_')}"
+    out_dir = out_dir_for("validation", arg.model)
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"model {arg.model} via {gpt_gorsel.API_TABANI} | {len(ids)} receipts -> {out_dir}\n")
 
@@ -101,8 +124,9 @@ def main():
             out, ek = fis_oku.oku(str(DATA / "images" / f"{rid}.jpg"), api_anahtari=key,
                                   model=arg.model, alanlar=FIELDS, ayrinti=True)
             row |= judge(out, t) | {"seconds": ek["saniye"], "in_tok": ek["kullanim"]["giris"] or 0,
-                                    "out_tok": ek["kullanim"]["cikis"] or 0}
-            raw = {"output": out, "truth": t, "split": ek["bolme"], "served_by": ek["model"]}
+                                    "out_tok": ek["kullanim"]["cikis"] or 0, "provider": LAST_PROVIDER["name"]}
+            raw = {"output": out, "truth": t, "split": ek["bolme"], "served_by": ek["model"],
+                   "provider": LAST_PROVIDER["name"]}
         except Exception as e:                       # keep going; one failure must not end the run
             row |= {"outcome": "ERROR", "error": f"{type(e).__name__}: {e}"}
             raw = {"error": row["error"], "truth": t}
@@ -112,11 +136,11 @@ def main():
               + (row.get("error", "") or
                  f"total={'Y' if row['total_ok'] else 'N'} vat={'Y' if row['vat_ok'] else 'N'} "
                  f"date={'Y' if row['date_ok'] else 'N'} count={'Y' if row['count_ok'] else 'N'} "
-                 f"coded={row['coded']}/{row['records']} {row['seconds']}s"))
+                 f"coded={row['coded']}/{row['records']} {row['seconds']}s {row['provider']}"))
 
     ok = [r for r in rows if r["outcome"] != "ERROR"]
     n = len(ok)
-    pin, pout = PRICES.get(arg.model, (0, 0))
+    pin, pout = price(arg.model)
     summary = {
         "model": arg.model, "receipts": len(rows), "errors": len(rows) - n,
         "outcomes": {k: sum(r["outcome"] == k for r in rows) for k in ("CORRECT", "FLAGGED", "WRONG", "ERROR")},
@@ -125,6 +149,7 @@ def main():
         "wrong_codes": sum(r["wrong_codes"] for r in ok),
         "mean_seconds": round(sum(r["seconds"] for r in ok) / n, 2) if n else None,
         "tokens": {"in": sum(r["in_tok"] for r in ok), "out": sum(r["out_tok"] for r in ok)},
+        "providers": {pr: sum(r.get("provider") == pr for r in ok) for pr in {r.get("provider") for r in ok}},
     }
     summary["est_cost_usd"] = round((summary["tokens"]["in"] * pin + summary["tokens"]["out"] * pout) / 1e6, 4)
     (out_dir / "summary.json").write_text(json.dumps({"summary": summary, "rows": rows},

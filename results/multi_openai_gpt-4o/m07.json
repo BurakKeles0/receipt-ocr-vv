@@ -1,0 +1,133 @@
+{
+  "output": {
+    "receiptCount": 4,
+    "recordCount": 6,
+    "codedCount": 4,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 260.23,
+        "docVat": 23.67,
+        "date": "2023-07-22",
+        "total": 260.23,
+        "vat": 23.67,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "Belge KDV oranlarına bölünemedi: parçaların toplamı 23.67 TL olmalıyken 10.94 TL çıktı. Bir kalem atlanmış veya iki kez sayılmış olabilir",
+        "supplier": "İÇ VE DIŞ TİC. LTD. ŞTİ."
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 567.5,
+        "docVat": 5.62,
+        "date": "2023-07-22",
+        "total": 567.5,
+        "vat": 5.62,
+        "rate": 1,
+        "code": "P.001.0011.01",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %1",
+        "supplier": "KELKİT GROSS"
+      },
+      {
+        "index": 3,
+        "part": 1,
+        "docTotal": 43.0,
+        "docVat": 3.91,
+        "date": "2023-09-14",
+        "total": 43.0,
+        "vat": 3.91,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "saglik",
+        "description": "KDV tutarı orana uymuyor (%8 için 3.19 TL beklenirken fişte 3.91 TL yazıyor); fişte birden fazla KDV oranı olabilir",
+        "supplier": "BALCI ECZANESİ"
+      },
+      {
+        "index": 4,
+        "part": 1,
+        "docTotal": 281.31,
+        "docVat": 26.41,
+        "date": "2023-10-02",
+        "total": 243.98,
+        "vat": 2.43,
+        "rate": 1,
+        "code": "P.001.0011.01",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %1",
+        "supplier": "BİZİM GIDA TAR. ORM. ÜRN. TEKS. TEM."
+      },
+      {
+        "index": 4,
+        "part": 2,
+        "docTotal": 281.31,
+        "docVat": 26.41,
+        "date": "2023-10-02",
+        "total": 36.25,
+        "vat": 2.68,
+        "rate": 8,
+        "code": "P.001.0011.08",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %8",
+        "supplier": "BİZİM GIDA TAR. ORM. ÜRN. TEKS. TEM."
+      },
+      {
+        "index": 4,
+        "part": 3,
+        "docTotal": 281.31,
+        "docVat": 26.41,
+        "date": "2023-10-02",
+        "total": 1.08,
+        "vat": 0.08,
+        "rate": 20,
+        "code": "P.005.0001.20",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %20",
+        "supplier": "BİZİM GIDA TAR. ORM. ÜRN. TEKS. TEM."
+      }
+    ]
+  },
+  "truth": {
+    "1505": {
+      "total": 260.23,
+      "vat": 23.67,
+      "date": "2023-07-10",
+      "per_rate": {
+        "10": 259.98,
+        "20": 0.25
+      }
+    },
+    "1511": {
+      "total": 567.5,
+      "vat": 5.62,
+      "date": "2023-07-22",
+      "per_rate": {
+        "1": 567.5
+      }
+    },
+    "1520": {
+      "total": 43.0,
+      "vat": 3.91,
+      "date": "2023-09-14",
+      "per_rate": {
+        "10": 43.0
+      }
+    },
+    "1720": {
+      "total": 281.31,
+      "vat": 6.41,
+      "date": "2023-10-02",
+      "per_rate": {
+        "1": 237.01,
+        "20": 0.5,
+        "10": 43.8
+      }
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "provider": "OpenAI"
+}

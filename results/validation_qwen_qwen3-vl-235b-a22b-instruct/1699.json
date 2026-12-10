@@ -1,0 +1,49 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 2,
+    "codedCount": 2,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 182.5,
+        "docVat": 27.67,
+        "date": "2023-09-10",
+        "total": 17.5,
+        "vat": 0.17,
+        "rate": 1,
+        "code": "P.005.0001.01",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %1",
+        "supplier": "GRATIS TC VE DIS TICARET A.S."
+      },
+      {
+        "index": 1,
+        "part": 2,
+        "docTotal": 182.5,
+        "docVat": 27.67,
+        "date": "2023-09-10",
+        "total": 165.0,
+        "vat": 27.5,
+        "rate": 20,
+        "code": "P.005.0001.20",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %20",
+        "supplier": "GRATIS TC VE DIS TICARET A.S."
+      }
+    ]
+  },
+  "truth": {
+    "total": 182.5,
+    "vat": 27.67,
+    "date": "2023-09-10",
+    "per_rate": {
+      "20": 165.0,
+      "1": 17.5
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

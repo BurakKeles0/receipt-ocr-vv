@@ -1,0 +1,80 @@
+{
+  "output": {
+    "receiptCount": 3,
+    "recordCount": 3,
+    "codedCount": 3,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 245.0,
+        "docVat": 22.27,
+        "date": "2023-10-15",
+        "total": 245.0,
+        "vat": 22.27,
+        "rate": 10,
+        "code": "P.001.0011.10",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %10",
+        "supplier": "KAYA TURİSTİK TESİSLERİ"
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 170.0,
+        "docVat": 0.0,
+        "date": "2023-09-15",
+        "total": 170.0,
+        "vat": 0.0,
+        "rate": 0,
+        "code": "P.006.0001.00",
+        "category": "kirtasiye",
+        "description": "Kırtasiye Gideri Kdv % 0",
+        "supplier": "İLK ADIM KIRTASİYE"
+      },
+      {
+        "index": 3,
+        "part": 1,
+        "docTotal": 20.0,
+        "docVat": null,
+        "date": "2023-09-21",
+        "total": 20.0,
+        "vat": null,
+        "rate": 20,
+        "code": "P.007.0005.20",
+        "category": "otopark",
+        "description": "Otopark %20",
+        "supplier": "S.S. ERCİYES KÜLTÜR VE EĞİTİM KOOPERATİFİ"
+      }
+    ]
+  },
+  "truth": {
+    "1012": {
+      "total": 245.0,
+      "vat": 22.27,
+      "date": "2023-10-15",
+      "per_rate": {
+        "10": 245.0
+      }
+    },
+    "1519": {
+      "total": 170.0,
+      "vat": 0.0,
+      "date": "2023-09-15",
+      "per_rate": {
+        "0": 170.0
+      }
+    },
+    "1526": {
+      "total": 20.0,
+      "vat": 3.33,
+      "date": "2023-09-21",
+      "per_rate": {
+        "20": 20.0
+      }
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "provider": "OpenAI"
+}

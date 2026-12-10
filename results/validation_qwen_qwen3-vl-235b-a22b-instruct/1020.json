@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 82.0,
+        "docVat": 7.45,
+        "date": "2023-12-17",
+        "total": 82.0,
+        "vat": 7.45,
+        "rate": 10,
+        "code": "P.006.0001.10",
+        "category": "kirtasiye",
+        "description": "Kırtasiye Gideri Kdv % 10",
+        "supplier": "EMRE KİTAP EVİ KİTAP KİRTASİYE İTH.İHR.TİC.VE SAN.LTD.ŞTİ."
+      }
+    ]
+  },
+  "truth": {
+    "total": 82.0,
+    "vat": 7.45,
+    "date": "2023-12-17",
+    "per_rate": {
+      "10": 82.0
+    }
+  },
+  "split": "7 parça çok fazla, bölünmedi",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

@@ -1,0 +1,58 @@
+{
+  "output": {
+    "receiptCount": 2,
+    "recordCount": 2,
+    "codedCount": 2,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 329.99,
+        "docVat": 30.0,
+        "date": "2023-07-10",
+        "total": 329.99,
+        "vat": 30.0,
+        "rate": 10,
+        "code": "P.001.0013.10",
+        "category": "personel_kiyafet",
+        "description": "Personel Kıyafet alımı %10",
+        "supplier": "LCW - WAİKİKİ"
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 166.85,
+        "docVat": 15.17,
+        "date": "2023-10-10",
+        "total": 166.85,
+        "vat": 15.17,
+        "rate": 10,
+        "code": "P.001.0014.10",
+        "category": "saglik",
+        "description": "Sağlık  %10",
+        "supplier": "BALCI ECZANESİ"
+      }
+    ]
+  },
+  "truth": {
+    "1504": {
+      "total": 329.99,
+      "vat": 30.0,
+      "date": "2023-07-10",
+      "per_rate": {
+        "10": 329.99
+      }
+    },
+    "1534": {
+      "total": 166.85,
+      "vat": 15.17,
+      "date": "2023-10-10",
+      "per_rate": {
+        "10": 166.85
+      }
+    }
+  },
+  "split": "2 parçaya bölündü",
+  "provider": "OpenAI"
+}

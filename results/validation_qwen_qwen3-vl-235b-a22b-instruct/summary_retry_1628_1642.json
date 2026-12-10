@@ -1,0 +1,61 @@
+{
+  "summary": {
+    "model": "qwen/qwen3-vl-235b-a22b-instruct",
+    "receipts": 2,
+    "errors": 0,
+    "outcomes": {
+      "CORRECT": 2,
+      "FLAGGED": 0,
+      "WRONG": 0,
+      "ERROR": 0
+    },
+    "field_accuracy": {
+      "count_ok": "2/2",
+      "total_ok": "2/2",
+      "vat_ok": "2/2",
+      "date_ok": "2/2"
+    },
+    "records_coded": "4/4",
+    "wrong_codes": 0,
+    "mean_seconds": 29.38,
+    "tokens": {
+      "in": 24035,
+      "out": 686
+    },
+    "est_cost_usd": 0.0064
+  },
+  "rows": [
+    {
+      "id": "1628",
+      "group": "market",
+      "label_rates": "1/10/20",
+      "outcome": "CORRECT",
+      "count_ok": true,
+      "total_ok": true,
+      "vat_ok": true,
+      "date_ok": true,
+      "records": 3,
+      "coded": 3,
+      "wrong_codes": 0,
+      "seconds": 36.23,
+      "in_tok": 11402,
+      "out_tok": 426
+    },
+    {
+      "id": "1642",
+      "group": "yakit",
+      "label_rates": "20",
+      "outcome": "CORRECT",
+      "count_ok": true,
+      "total_ok": true,
+      "vat_ok": true,
+      "date_ok": true,
+      "records": 1,
+      "coded": 1,
+      "wrong_codes": 0,
+      "seconds": 22.53,
+      "in_tok": 12633,
+      "out_tok": 260
+    }
+  ]
+}

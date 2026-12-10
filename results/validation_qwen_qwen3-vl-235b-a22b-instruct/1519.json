@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 170.0,
+        "docVat": 0.0,
+        "date": "2023-09-15",
+        "total": 170.0,
+        "vat": 0.0,
+        "rate": 0,
+        "code": "P.006.0001.00",
+        "category": "kirtasiye",
+        "description": "Kırtasiye Gideri Kdv % 0",
+        "supplier": "İLK ADIM KİRTASİYE"
+      }
+    ]
+  },
+  "truth": {
+    "total": 170.0,
+    "vat": 0.0,
+    "date": "2023-09-15",
+    "per_rate": {
+      "0": 170.0
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

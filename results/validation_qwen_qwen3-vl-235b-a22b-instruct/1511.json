@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 567.5,
+        "docVat": 5.62,
+        "date": "2023-07-22",
+        "total": 567.5,
+        "vat": 5.62,
+        "rate": 1,
+        "code": "P.001.0011.01",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %1",
+        "supplier": "NiKSAR KELKiT GIDA SAN TiC LTD.ŞTi."
+      }
+    ]
+  },
+  "truth": {
+    "total": 567.5,
+    "vat": 5.62,
+    "date": "2023-07-22",
+    "per_rate": {
+      "1": 567.5
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

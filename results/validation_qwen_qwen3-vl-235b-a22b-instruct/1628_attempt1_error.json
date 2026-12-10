@@ -1,0 +1,13 @@
+{
+  "error": "ApiHatasi: The operation was aborted",
+  "truth": {
+    "total": 73.25,
+    "vat": 5.54,
+    "date": "2023-08-08",
+    "per_rate": {
+      "1": 14.0,
+      "20": 0.25,
+      "10": 59.0
+    }
+  }
+}

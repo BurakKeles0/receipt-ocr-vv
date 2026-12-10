@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 344.29,
+        "docVat": 57.38,
+        "date": "2023-08-12",
+        "total": 344.29,
+        "vat": 57.38,
+        "rate": 20,
+        "code": "P.014.0001.20",
+        "category": "yakit",
+        "description": "Yakıt/Benzin kdv %20",
+        "supplier": "TIMUCIN PETROL A. TIMUCIN MIM. DEK. INS PET. UR. OTO. GID. SAN. TIC. LTD. STI"
+      }
+    ]
+  },
+  "truth": {
+    "total": 344.29,
+    "vat": 57.38,
+    "date": "2023-08-12",
+    "per_rate": {
+      "20": 344.29
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

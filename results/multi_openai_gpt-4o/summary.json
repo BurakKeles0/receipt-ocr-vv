@@ -1,0 +1,358 @@
+{
+  "summary": {
+    "model": "openai/gpt-4o",
+    "composites": 8,
+    "errors": 0,
+    "count_ok": "8/8",
+    "receipts_found": "19/22",
+    "outcomes": {
+      "CORRECT": 14,
+      "FLAGGED": 3,
+      "WRONG": 2,
+      "MISSED": 3
+    },
+    "wrong_codes": 5,
+    "extra_docs": 3,
+    "same_outcome_as_alone": "14/22",
+    "changed_vs_alone": {
+      "1625": "CORRECT -> FLAGGED",
+      "1505": "CORRECT -> FLAGGED",
+      "1520": "CORRECT -> FLAGGED",
+      "1720": "CORRECT -> WRONG",
+      "1645": "CORRECT -> MISSED",
+      "1784": "FLAGGED -> WRONG",
+      "1528": "FLAGGED -> MISSED",
+      "1699": "FLAGGED -> MISSED"
+    },
+    "mean_seconds": 8.02,
+    "tokens": {
+      "in": 43913,
+      "out": 4611
+    },
+    "est_cost_usd": 0.1559,
+    "providers": {
+      "OpenAI": 8
+    }
+  },
+  "rows": [
+    {
+      "id": "m01",
+      "receipts": [
+        "1000",
+        "1507"
+      ],
+      "returned_docs": 2,
+      "count_ok": true,
+      "per_receipt": {
+        "1000": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1507": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        }
+      },
+      "extra_docs": [],
+      "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+      "seconds": 5.86,
+      "in_tok": 4926,
+      "out_tok": 395,
+      "provider": "OpenAI"
+    },
+    {
+      "id": "m02",
+      "receipts": [
+        "1011",
+        "1525"
+      ],
+      "returned_docs": 2,
+      "count_ok": true,
+      "per_receipt": {
+        "1011": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1525": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        }
+      },
+      "extra_docs": [],
+      "split": "tek belge",
+      "seconds": 5.44,
+      "in_tok": 5606,
+      "out_tok": 400,
+      "provider": "OpenAI"
+    },
+    {
+      "id": "m03",
+      "receipts": [
+        "1504",
+        "1534"
+      ],
+      "returned_docs": 2,
+      "count_ok": true,
+      "per_receipt": {
+        "1504": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1534": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        }
+      },
+      "extra_docs": [],
+      "split": "2 parçaya bölündü",
+      "seconds": 6.1,
+      "in_tok": 7051,
+      "out_tok": 383,
+      "provider": "OpenAI"
+    },
+    {
+      "id": "m04",
+      "receipts": [
+        "1020",
+        "1564"
+      ],
+      "returned_docs": 2,
+      "count_ok": true,
+      "per_receipt": {
+        "1020": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1564": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        }
+      },
+      "extra_docs": [],
+      "split": "iki eksende de bölünebiliyor (belirsiz), bölünmedi",
+      "seconds": 5.87,
+      "in_tok": 4926,
+      "out_tok": 427,
+      "provider": "OpenAI"
+    },
+    {
+      "id": "m05",
+      "receipts": [
+        "1012",
+        "1519",
+        "1526"
+      ],
+      "returned_docs": 3,
+      "count_ok": true,
+      "per_receipt": {
+        "1012": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1519": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1526": {
+          "outcome": "CORRECT",
+          "vat_ok": false,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        }
+      },
+      "extra_docs": [],
+      "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+      "seconds": 6.5,
+      "in_tok": 5606,
+      "out_tok": 597,
+      "provider": "OpenAI"
+    },
+    {
+      "id": "m06",
+      "receipts": [
+        "1023",
+        "1625",
+        "1642"
+      ],
+      "returned_docs": 3,
+      "count_ok": true,
+      "per_receipt": {
+        "1023": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1625": {
+          "outcome": "FLAGGED",
+          "vat_ok": false,
+          "date_ok": true,
+          "coded": 0,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1642": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        }
+      },
+      "extra_docs": [],
+      "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+      "seconds": 11.35,
+      "in_tok": 5266,
+      "out_tok": 659,
+      "provider": "OpenAI"
+    },
+    {
+      "id": "m07",
+      "receipts": [
+        "1505",
+        "1511",
+        "1520",
+        "1720"
+      ],
+      "returned_docs": 4,
+      "count_ok": true,
+      "per_receipt": {
+        "1505": {
+          "outcome": "FLAGGED",
+          "vat_ok": true,
+          "date_ok": false,
+          "coded": 0,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1511": {
+          "outcome": "CORRECT",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 1,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1520": {
+          "outcome": "FLAGGED",
+          "vat_ok": true,
+          "date_ok": true,
+          "coded": 0,
+          "records": 1,
+          "wrong_codes": 0
+        },
+        "1720": {
+          "outcome": "WRONG",
+          "vat_ok": false,
+          "date_ok": true,
+          "coded": 3,
+          "records": 3,
+          "wrong_codes": 3
+        }
+      },
+      "extra_docs": [],
+      "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+      "seconds": 9.07,
+      "in_tok": 5606,
+      "out_tok": 917,
+      "provider": "OpenAI"
+    },
+    {
+      "id": "m08",
+      "receipts": [
+        "1645",
+        "1784",
+        "1528",
+        "1699"
+      ],
+      "returned_docs": 4,
+      "count_ok": true,
+      "per_receipt": {
+        "1645": {
+          "outcome": "MISSED"
+        },
+        "1784": {
+          "outcome": "WRONG",
+          "vat_ok": false,
+          "date_ok": false,
+          "coded": 2,
+          "records": 2,
+          "wrong_codes": 2
+        },
+        "1528": {
+          "outcome": "MISSED"
+        },
+        "1699": {
+          "outcome": "MISSED"
+        }
+      },
+      "extra_docs": [
+        {
+          "index": 1,
+          "docTotal": 145.6,
+          "supplier": "PİDEM RESTAURANT"
+        },
+        {
+          "index": 3,
+          "docTotal": 159.8,
+          "supplier": "TK İTİMAT GIDA VE TEM. MAD. LTD. ŞTİ."
+        },
+        {
+          "index": 4,
+          "docTotal": 145.64,
+          "supplier": "MİGROS TİCARET A.Ş."
+        }
+      ],
+      "split": "tek belge",
+      "seconds": 13.95,
+      "in_tok": 4926,
+      "out_tok": 833,
+      "provider": "OpenAI"
+    }
+  ]
+}

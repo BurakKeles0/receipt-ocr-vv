@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 70.0,
+        "docVat": 11.67,
+        "date": "2023-11-06",
+        "total": 70.0,
+        "vat": 11.67,
+        "rate": 20,
+        "code": "P.007.0005.20",
+        "category": "otopark",
+        "description": "Otopark %20",
+        "supplier": "HANEDAN GRUP OTOM. İNS. VE OTOPARK HİZ. SAN. TİC. LTD. ŞTİ."
+      }
+    ]
+  },
+  "truth": {
+    "total": 70.0,
+    "vat": 11.67,
+    "date": "2023-11-06",
+    "per_rate": {
+      "20": 70.0
+    }
+  },
+  "split": "tek belge",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

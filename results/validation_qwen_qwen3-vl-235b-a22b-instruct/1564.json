@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 1160.27,
+        "docVat": 193.38,
+        "date": "2023-12-04",
+        "total": 1160.27,
+        "vat": 193.38,
+        "rate": 20,
+        "code": "P.014.0001.20",
+        "category": "yakit",
+        "description": "Yakıt/Benzin kdv %20",
+        "supplier": "ŞEN-YIL PETROL ÜRÜNLERİ TURİZM GIDA OTO SAN TİC A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "total": 1160.27,
+    "vat": 193.38,
+    "date": "2023-12-04",
+    "per_rate": {
+      "20": 1160.27
+    }
+  },
+  "split": "tek belge",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

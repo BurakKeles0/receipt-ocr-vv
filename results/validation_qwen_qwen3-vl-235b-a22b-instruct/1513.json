@@ -1,0 +1,48 @@
+{
+  "output": {
+    "receiptCount": 2,
+    "recordCount": 2,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 15.75,
+        "docVat": null,
+        "date": "2023-08-05",
+        "total": 15.75,
+        "vat": null,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "KDV oranı okunamadı",
+        "supplier": "BİM Şeyhşami"
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 15.75,
+        "docVat": null,
+        "date": "2023-08-05",
+        "total": 15.75,
+        "vat": null,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "KDV oranı okunamadı",
+        "supplier": "BİRLEŞİK MAĞAZA"
+      }
+    ]
+  },
+  "truth": {
+    "total": 21.66,
+    "vat": 0.21,
+    "date": "2023-08-05",
+    "per_rate": {
+      "1": 21.66
+    }
+  },
+  "split": "2 parçaya bölündü",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

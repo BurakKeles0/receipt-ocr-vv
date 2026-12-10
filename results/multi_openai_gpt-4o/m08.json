@@ -1,0 +1,147 @@
+{
+  "output": {
+    "receiptCount": 4,
+    "recordCount": 7,
+    "codedCount": 6,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 145.6,
+        "docVat": null,
+        "date": null,
+        "total": 145.6,
+        "vat": null,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "KDV oranı okunamadı",
+        "supplier": "PİDEM RESTAURANT"
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 145.64,
+        "docVat": null,
+        "date": "2023-10-01",
+        "total": 108.59,
+        "vat": 8.04,
+        "rate": 8,
+        "code": "P.001.0011.08",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %8",
+        "supplier": "MİGROS TİCARET A.Ş."
+      },
+      {
+        "index": 2,
+        "part": 2,
+        "docTotal": 145.64,
+        "docVat": null,
+        "date": "2023-10-01",
+        "total": 37.05,
+        "vat": 6.17,
+        "rate": 20,
+        "code": "P.005.0001.20",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %20",
+        "supplier": "MİGROS TİCARET A.Ş."
+      },
+      {
+        "index": 3,
+        "part": 1,
+        "docTotal": 159.8,
+        "docVat": null,
+        "date": "2023-10-01",
+        "total": 130.0,
+        "vat": 9.63,
+        "rate": 8,
+        "code": "P.001.0011.08",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %8",
+        "supplier": "TK İTİMAT GIDA VE TEM. MAD. LTD. ŞTİ."
+      },
+      {
+        "index": 3,
+        "part": 2,
+        "docTotal": 159.8,
+        "docVat": null,
+        "date": "2023-10-01",
+        "total": 29.8,
+        "vat": 4.97,
+        "rate": 20,
+        "code": "P.005.0001.20",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %20",
+        "supplier": "TK İTİMAT GIDA VE TEM. MAD. LTD. ŞTİ."
+      },
+      {
+        "index": 4,
+        "part": 1,
+        "docTotal": 145.64,
+        "docVat": null,
+        "date": "2023-10-01",
+        "total": 108.59,
+        "vat": 8.04,
+        "rate": 8,
+        "code": "P.001.0011.08",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %8",
+        "supplier": "MİGROS TİCARET A.Ş."
+      },
+      {
+        "index": 4,
+        "part": 2,
+        "docTotal": 145.64,
+        "docVat": null,
+        "date": "2023-10-01",
+        "total": 37.05,
+        "vat": 6.17,
+        "rate": 20,
+        "code": "P.005.0001.20",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %20",
+        "supplier": "MİGROS TİCARET A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "1645": {
+      "total": 55.0,
+      "vat": 5.0,
+      "date": "2023-08-13",
+      "per_rate": {
+        "10": 55.0
+      }
+    },
+    "1784": {
+      "total": 145.64,
+      "vat": 2.58,
+      "date": "2023-11-29",
+      "per_rate": {
+        "20": 7.25,
+        "1": 138.39
+      }
+    },
+    "1528": {
+      "total": 160.05,
+      "vat": 1.62,
+      "date": "2023-09-23",
+      "per_rate": {
+        "1": 159.8,
+        "20": 0.25
+      }
+    },
+    "1699": {
+      "total": 182.5,
+      "vat": 27.67,
+      "date": "2023-09-10",
+      "per_rate": {
+        "20": 165.0,
+        "1": 17.5
+      }
+    }
+  },
+  "split": "tek belge",
+  "provider": "OpenAI"
+}

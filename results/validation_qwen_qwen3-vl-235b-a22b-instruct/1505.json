@@ -1,0 +1,35 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 260.23,
+        "docVat": 23.67,
+        "date": "2023-07-10",
+        "total": 260.23,
+        "vat": 23.67,
+        "rate": 10,
+        "code": "P.001.0013.10",
+        "category": "personel_kiyafet",
+        "description": "Personel Kıyafet alımı %10",
+        "supplier": "LCV - WAIKIKI"
+      }
+    ]
+  },
+  "truth": {
+    "total": 260.23,
+    "vat": 23.67,
+    "date": "2023-07-10",
+    "per_rate": {
+      "10": 259.98,
+      "20": 0.25
+    }
+  },
+  "split": "tek belge",
+  "served_by": "qwen/qwen3-vl-235b-a22b-instruct"
+}

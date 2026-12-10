@@ -1,0 +1,58 @@
+{
+  "output": {
+    "receiptCount": 2,
+    "recordCount": 2,
+    "codedCount": 2,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 82.0,
+        "docVat": 7.45,
+        "date": "2023-12-17",
+        "total": 82.0,
+        "vat": 7.45,
+        "rate": 10,
+        "code": "P.006.0001.10",
+        "category": "kirtasiye",
+        "description": "Kırtasiye Gideri Kdv % 10",
+        "supplier": "EMRE KİTAP EVİ KİTAP KIRTASİYE İTH. İHR. TİC. VE SAN. LTD. ŞTİ."
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 1160.27,
+        "docVat": 193.38,
+        "date": "2023-12-04",
+        "total": 1160.27,
+        "vat": 193.38,
+        "rate": 20,
+        "code": "P.014.0001.20",
+        "category": "yakit",
+        "description": "Yakıt/Benzin kdv %20",
+        "supplier": "ŞEN-YIL PETROL ÜRÜNLERİ TURİZM GIDA OTO SAN TİC. A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "1020": {
+      "total": 82.0,
+      "vat": 7.45,
+      "date": "2023-12-17",
+      "per_rate": {
+        "10": 82.0
+      }
+    },
+    "1564": {
+      "total": 1160.27,
+      "vat": 193.38,
+      "date": "2023-12-04",
+      "per_rate": {
+        "20": 1160.27
+      }
+    }
+  },
+  "split": "iki eksende de bölünebiliyor (belirsiz), bölünmedi",
+  "provider": "OpenAI"
+}

@@ -609,6 +609,11 @@ python -m venv .venv
 | `.venv\Scripts\python -m pytest -v` | `test_vv.py`: ID'li test case'ler (EP, BVA, karar tablosu). 6 `xfail` bilerek düşer: bulgular F-01, F-02, F-04, gerekçeleri testte yazılı | yok |
 | `.venv\Scripts\python -m coverage run --branch --source=. --omit=".venv/*,test_*.py,validate_scu.py" test_fis.py` ardından `... coverage run --append ... -m pytest` ve `... coverage report` | Branch coverage (doğrulama betiği hariç) | yok |
 | `.venv\Scripts\python validate_scu.py` | 25 gerçek fişi modelle okuyup etiketlerle karşılaştırır (`--model`, `--ids` seçilebilir) | var |
+| `.venv\Scripts\python validate_multi.py` | 2-4 fişi tek fotoğrafta birleştirip (`data/scu_multi/`) okutur; fiş sayısını ve her fişin tek başına okunduğundaki sonuçla aynı çıkıp çıkmadığını ölçer | var |
+
+Sonuç dosyaları her çağrıda hizmet veren sağlayıcıyı da kaydeder. Model adının
+sonuna `:nitro` eklenirse OpenRouter en hızlı sağlayıcıyı seçer
+(`--model qwen/qwen3-vl-235b-a22b-instruct:nitro`).
 
 `validate_scu.py` varsayılan olarak OpenRouter'a gider; `.env` içine yalnızca
 `OPENAI_API_KEY=sk-or-...` yazmak yeterli. Başka bir adres için

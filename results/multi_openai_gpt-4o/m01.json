@@ -1,0 +1,58 @@
+{
+  "output": {
+    "receiptCount": 2,
+    "recordCount": 2,
+    "codedCount": 2,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 70.0,
+        "docVat": 11.67,
+        "date": "2023-11-06",
+        "total": 70.0,
+        "vat": 11.67,
+        "rate": 20,
+        "code": "P.007.0005.20",
+        "category": "otopark",
+        "description": "Otopark %20",
+        "supplier": "HANEDAN GRUP OTOM. İNS. VE OTOPARK HİZ. SAN. TİC. LTD. ŞTİ."
+      },
+      {
+        "index": 2,
+        "part": 1,
+        "docTotal": 269.9,
+        "docVat": 24.54,
+        "date": "2023-07-12",
+        "total": 269.9,
+        "vat": 24.54,
+        "rate": 10,
+        "code": "P.001.0014.10",
+        "category": "saglik",
+        "description": "Sağlık  %10",
+        "supplier": "BALCI ECZANESİ"
+      }
+    ]
+  },
+  "truth": {
+    "1000": {
+      "total": 70.0,
+      "vat": 11.67,
+      "date": "2023-11-06",
+      "per_rate": {
+        "20": 70.0
+      }
+    },
+    "1507": {
+      "total": 269.9,
+      "vat": 24.54,
+      "date": "2023-07-12",
+      "per_rate": {
+        "10": 269.9
+      }
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "provider": "OpenAI"
+}
