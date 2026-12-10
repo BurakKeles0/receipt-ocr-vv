@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 329.99,
+        "docVat": 30.0,
+        "date": "2023-07-10",
+        "total": 329.99,
+        "vat": 30.0,
+        "rate": 10,
+        "code": "P.001.0013.10",
+        "category": "personel_kiyafet",
+        "description": "Personel Kıyafet alımı %10",
+        "supplier": "LC WAIKIKI"
+      }
+    ]
+  },
+  "truth": {
+    "total": 329.99,
+    "vat": 30.0,
+    "date": "2023-07-10",
+    "per_rate": {
+      "10": 329.99
+    }
+  },
+  "split": "tek belge",
+  "served_by": "openai/gpt-4o"
+}

@@ -1,0 +1,49 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 2,
+    "codedCount": 2,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 260.23,
+        "docVat": 23.67,
+        "date": "2023-07-10",
+        "total": 259.98,
+        "vat": 23.63,
+        "rate": 10,
+        "code": "P.001.0013.10",
+        "category": "personel_kiyafet",
+        "description": "Personel Kıyafet alımı %10",
+        "supplier": "LCW MAĞAZACILIK HİZ TİC A Ş"
+      },
+      {
+        "index": 1,
+        "part": 2,
+        "docTotal": 260.23,
+        "docVat": 23.67,
+        "date": "2023-07-10",
+        "total": 0.25,
+        "vat": 0.04,
+        "rate": 20,
+        "code": "P.001.0013.20",
+        "category": "personel_kiyafet",
+        "description": "Personel Kıyafet alımı %20",
+        "supplier": "LCW MAĞAZACILIK HİZ TİC A Ş"
+      }
+    ]
+  },
+  "truth": {
+    "total": 260.23,
+    "vat": 23.67,
+    "date": "2023-07-10",
+    "per_rate": {
+      "10": 259.98,
+      "20": 0.25
+    }
+  },
+  "split": "tek belge",
+  "served_by": "openai/gpt-4o"
+}

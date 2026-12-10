@@ -1,0 +1,49 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 2,
+    "codedCount": 2,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 68.75,
+        "docVat": 6.27,
+        "date": "2023-08-03",
+        "total": 68.5,
+        "vat": 6.23,
+        "rate": 10,
+        "code": "P.001.0016.10",
+        "category": "diger_giderler",
+        "description": "Diğer Giderler %10",
+        "supplier": "A101 YENİ MAĞAZACILIK A.Ş."
+      },
+      {
+        "index": 1,
+        "part": 2,
+        "docTotal": 68.75,
+        "docVat": 6.27,
+        "date": "2023-08-03",
+        "total": 0.25,
+        "vat": 0.04,
+        "rate": 20,
+        "code": "P.001.0016.20",
+        "category": "diger_giderler",
+        "description": "Diğer Giderler %20",
+        "supplier": "A101 YENİ MAĞAZACILIK A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "total": 68.75,
+    "vat": 6.27,
+    "date": "2023-08-03",
+    "per_rate": {
+      "10": 68.5,
+      "20": 0.25
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "openai/gpt-4o"
+}

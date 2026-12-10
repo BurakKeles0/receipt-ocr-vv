@@ -1,0 +1,64 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 3,
+    "codedCount": 3,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 281.31,
+        "docVat": 6.41,
+        "date": "2023-10-02",
+        "total": 237.01,
+        "vat": 2.35,
+        "rate": 1,
+        "code": "P.001.0011.01",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %1",
+        "supplier": "BİZİM GIDA TAR. ORM. URN. TEKS. TEM. NAK. DAY. TUK. ML. PAZ. INS. TAAH. SAN. TIC. A.Ş."
+      },
+      {
+        "index": 1,
+        "part": 2,
+        "docTotal": 281.31,
+        "docVat": 6.41,
+        "date": "2023-10-02",
+        "total": 43.8,
+        "vat": 3.98,
+        "rate": 10,
+        "code": "P.001.0011.10",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %10",
+        "supplier": "BİZİM GIDA TAR. ORM. URN. TEKS. TEM. NAK. DAY. TUK. ML. PAZ. INS. TAAH. SAN. TIC. A.Ş."
+      },
+      {
+        "index": 1,
+        "part": 3,
+        "docTotal": 281.31,
+        "docVat": 6.41,
+        "date": "2023-10-02",
+        "total": 0.5,
+        "vat": 0.08,
+        "rate": 20,
+        "code": "P.005.0001.20",
+        "category": "temizlik_yikama",
+        "description": "Temizlik Gideri / Temizlik mlz./Taşıt yıkama  %20",
+        "supplier": "BİZİM GIDA TAR. ORM. URN. TEKS. TEM. NAK. DAY. TUK. ML. PAZ. INS. TAAH. SAN. TIC. A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "total": 281.31,
+    "vat": 6.41,
+    "date": "2023-10-02",
+    "per_rate": {
+      "1": 237.01,
+      "20": 0.5,
+      "10": 43.8
+    }
+  },
+  "split": "tek belge",
+  "served_by": "openai/gpt-4o"
+}

@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": null,
+        "docVat": null,
+        "date": "2023-08-05",
+        "total": null,
+        "vat": null,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "Fişte birden fazla KDV oranı var, tek masraf koduna bağlanamadı",
+        "supplier": "BİM BİRLEŞİK MAĞAZALAR A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "total": 21.66,
+    "vat": 0.21,
+    "date": "2023-08-05",
+    "per_rate": {
+      "1": 21.66
+    }
+  },
+  "split": "2 parçaya bölündü",
+  "served_by": "openai/gpt-4o"
+}

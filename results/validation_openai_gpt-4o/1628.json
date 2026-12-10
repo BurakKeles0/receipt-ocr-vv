@@ -1,0 +1,36 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 73.25,
+        "docVat": 3.54,
+        "date": "2023-08-08",
+        "total": 73.25,
+        "vat": 3.54,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "yemek_icecek",
+        "description": "Belge KDV oranlarına bölünemedi: parçaların toplamı 3.54 TL olmalıyken 10.02 TL çıktı. Bir kalem atlanmış veya iki kez sayılmış olabilir",
+        "supplier": "BIM BIRLESIK MAGAZALAR A.S."
+      }
+    ]
+  },
+  "truth": {
+    "total": 73.25,
+    "vat": 5.54,
+    "date": "2023-08-08",
+    "per_rate": {
+      "1": 14.0,
+      "20": 0.25,
+      "10": 59.0
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "openai/gpt-4o"
+}

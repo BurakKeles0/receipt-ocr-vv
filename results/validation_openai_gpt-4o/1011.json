@@ -1,0 +1,34 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 1,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 132.0,
+        "docVat": 12.0,
+        "date": "2023-10-14",
+        "total": 132.0,
+        "vat": 12.0,
+        "rate": 10,
+        "code": "P.001.0011.10",
+        "category": "yemek_icecek",
+        "description": "Yemek/İçme suyu/içeçek kdv %10",
+        "supplier": "CAVA KAHVE GIDA SAN. VE TİC. LTD. ŞTİ."
+      }
+    ]
+  },
+  "truth": {
+    "total": 132.0,
+    "vat": 12.0,
+    "date": "2023-10-14",
+    "per_rate": {
+      "10": 132.0
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "openai/gpt-4o"
+}

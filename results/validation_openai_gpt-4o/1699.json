@@ -1,0 +1,35 @@
+{
+  "output": {
+    "receiptCount": 1,
+    "recordCount": 1,
+    "codedCount": 0,
+    "warnings": [],
+    "receipts": [
+      {
+        "index": 1,
+        "part": 1,
+        "docTotal": 182.5,
+        "docVat": 27.67,
+        "date": "2023-09-10",
+        "total": 182.5,
+        "vat": 27.67,
+        "rate": null,
+        "code": "Uyarı",
+        "category": "temizlik_yikama",
+        "description": "Belge KDV oranlarına bölünemedi: %1 parçasının KDV'si oranına uymuyor (0.27 TL beklenirken 1.84 TL). Model okuyamadığı dilimi toplamdan hesaplamış olabilir",
+        "supplier": "GRATIS İÇ VE DIŞ TİCARET A.Ş."
+      }
+    ]
+  },
+  "truth": {
+    "total": 182.5,
+    "vat": 27.67,
+    "date": "2023-09-10",
+    "per_rate": {
+      "20": 165.0,
+      "1": 17.5
+    }
+  },
+  "split": "fiş olamayacak kadar ince parça çıkıyor, bölünmedi",
+  "served_by": "openai/gpt-4o"
+}
